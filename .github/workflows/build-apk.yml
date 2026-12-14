@@ -32,11 +32,26 @@ jobs:
           npx cap add android
           npx cap sync android
 
+      - name: Generate Android App Icon from logo
+        run: |
+          ICON_SRC=""
+          if [ -f "resources/icon.png" ]; then
+            ICON_SRC="resources/icon.png"
+          elif [ -f "icon.png" ]; then
+            ICON_SRC="icon.png"
+          fi
+
+          if [ -n "$ICON_SRC" ]; then
+            mkdir -p resources
+            cp "$ICON_SRC" resources/icon.png
+            npx --yes @capacitor/assets generate --android --iconBackgroundColor '#1e293b' --iconBackgroundColorDark '#1e293b' || true
+          fi
+
       - name: Configure Android Permissions & HTTP Cleartext
         run: |
           MANIFEST="android/app/src/main/AndroidManifest.xml"
           sed -i 's/<application/<application android:usesCleartextTraffic="true"/g' $MANIFEST
-          sed -i '/<uses-permission android:name="android.permission.INTERNET" \/>/a \\    <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" \/>\n    <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" \/>\n    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" \/>' $MANIFEST
+          sed -i '/<uses-permission android:name="android.permission.INTERNET" \/>/a \\    <uses-permission android:name="android.permission.CAMERA" \/>\n    <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" \/>\n    <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" \/>\n    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" \/>' $MANIFEST
 
       - name: Build Debug APK
         run: |
