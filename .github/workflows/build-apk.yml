@@ -24,8 +24,10 @@ jobs:
           distribution: 'temurin'
           java-version: '17'
 
-      - name: Install dependencies
-        run: npm install
+      - name: Install dependencies & background geolocation
+        run: |
+          npm install
+          npm install @capawesome-team/capacitor-background-geolocation
 
       - name: Add Android platform & sync
         run: |
@@ -62,6 +64,8 @@ jobs:
               "android.permission.ACCESS_FINE_LOCATION",
               "android.permission.ACCESS_COARSE_LOCATION",
               "android.permission.ACCESS_BACKGROUND_LOCATION",
+              "android.permission.FOREGROUND_SERVICE",
+              "android.permission.FOREGROUND_SERVICE_LOCATION",
               "android.permission.ACCESS_NETWORK_STATE",
           ]
           lines_to_add = [f"    <uses-permission android:name=\"{p}\" />" for p in perms if p not in xml]
