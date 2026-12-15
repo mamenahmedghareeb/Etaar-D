@@ -30,7 +30,9 @@ jobs:
 
       - name: Ensure background-geolocation plugin and legacy bridge
         run: |
-          grep -q "background-geolocation" package.json || npm install @capacitor-community/background-geolocation --legacy-peer-deps
+          # نثبّت نسخة تتوافق مع Capacitor 6 (النسخ الأحدث تتطلب Gradle/AGP أحدث وتفشل مع Gradle 8.2.1)
+          npm install @capacitor-community/background-geolocation@1.2.24 --save-exact --legacy-peer-deps
+          grep -n "background-geolocation" package.json
           node -e '
           const fs = require("fs");
           if (fs.existsSync("capacitor.config.json")) {
