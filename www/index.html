@@ -1832,6 +1832,22 @@ html[data-theme="dark"] .punch-logo.pending .pl-tx{color:#fbbf24}
             <button type="button" class="b sm" style="width:100%" onclick="capturePharmacyCoords()">📍 التقاط إحداثيات المؤسسة الآن</button>
           </div>
         </div>
+        <div class="row">
+          <div>
+            <label>أو الصق رابط خرائط جوجل / الإحداثيات (الأدق)</label>
+            <input id="sPhPaste" placeholder="الصق الرابط الطويل أو الإحداثيات: 30.0444, 31.2357" oninput="onPhPaste(this.value)">
+          </div>
+          <div>
+            <label>أو خذ الموقع من هاتف طيار (أدق من الكمبيوتر)</label>
+            <select id="sPhFromCourier"></select>
+          </div>
+          <div style="display:flex;align-items:flex-end">
+            <button type="button" class="b sm" style="width:100%" onclick="usePhoneLocationForPharmacy()">📱 استخدام موقع هاتف الطيار</button>
+          </div>
+        </div>
+        <div id="sPhNote" style="font-size:12px;color:var(--muted);margin:4px 0 8px">
+          ملاحظة: الكمبيوتر العادي لا يملك GPS، ويحدّد موقعه بالشبكة وقد يخطئ بمئات الأمتار. الأفضل أخذ الموقع من هاتف طيار واقف عند باب المؤسسة، أو من خرائط جوجل، ثم حفظ الإعدادات.
+        </div>
 
         <label>نص رسالة الواتساب (قابل للتعديل مع إدراج المتغيرات)</label>
         <div class="vars-bar">
@@ -2067,7 +2083,8 @@ html[data-theme="dark"] .punch-logo.pending .pl-tx{color:#fbbf24}
           <span id="mGpsStatus">📍 GPS: جارٍ التفعيل التلقائي...</span>
           <button type="button" class="l sm" onclick="retryMobileGpsNow()">🔄 إعادة فحص الموقع</button>
         </div>
-        <div id="mGpsDiag" style="font-size:11px;color:#334155;margin:-4px 0 8px;padding:0 4px"></div>
+        <div id="mGpsDiag" style="font-size:11px;color:#334155;margin:-4px 0 4px;padding:0 4px"></div>
+        <div id="mGpsMode" style="font-size:11.5px;margin:0 0 8px;padding:0 4px"></div>
         <div id="mMapBox" style="margin-bottom:8px">
           <button type="button" class="l sm" id="mMapBtn" style="width:100%" onclick="toggleCourierMap()">🗺 عرض الخريطة (العملاء وموقعي)</button>
           <div id="mMapWrap" style="display:none;margin-top:8px">
@@ -3834,19 +3851,77 @@ async function manualSafePurge(){
 }
 
 /* ================= PHARMACY ZONE ALERT FOR IDLE LOGGED-IN COURIER ================= */
+function setPhNote(txt, bad){
+  const el = document.getElementById("sPhNote");
+  if(!el) return;
+  el.textContent = txt;
+  el.style.color = bad ? "#b91c1c" : "#047857";
+}
+function fillPharmacyFields(lat, lng){
+  document.getElementById("sPhLat").value = Number(lat).toFixed(6);
+  document.getElementById("sPhLng").value = Number(lng).toFixed(6);
+}
 function capturePharmacyCoords(){
   if(!navigator.geolocation){
     return alert("المتصفح لا يدعم تحديد الموقع الجغرافي.");
   }
-  navigator.geolocation.getCurrentPosition(
-    (pos) => {
-      document.getElementById("sPhLat").value = Number(pos.coords.latitude).toFixed(6);
-      document.getElementById("sPhLng").value = Number(pos.coords.longitude).toFixed(6);
-      alert("تم التقاط إحداثيات المؤسسة بنجاح. يرجى الضغط على «حفظ الإعدادات العامة» لتثبيتها.");
-    },
-    () => alert("تعذّر التقاط الإحداثيات. يرجى التأكد من تفعيل صلاحية الموقع."),
-    { enableHighAccuracy: true, timeout: 15000 }
+  setPhNote("جارٍ تحديد الموقع لمدة ١٠ ثوانٍ لاختيار أدق قراءة...", false);
+  let best = null;
+  const wid = navigator.geolocation.watchPosition(
+    (pos) => { if(!best || pos.coords.accuracy < best.coords.accuracy) best = pos; },
+    () => {},
+    { enableHighAccuracy: true, timeout: 15000, maximumAge: 0 }
   );
+  setTimeout(() => {
+    try{ navigator.geolocation.clearWatch(wid); }catch(_){}
+    if(!best){
+      setPhNote("تعذّر التقاط الإحداثيات. تأكد من تفعيل صلاحية الموقع.", true);
+      return alert("تعذّر التقاط الإحداثيات. يرجى التأكد من تفعيل صلاحية الموقع.");
+    }
+    const acc = Math.round(best.coords.accuracy || 0);
+    if(acc > 50){
+      const ok = confirm("دقة موقع هذا الجهاز ضعيفة (± " + acc + " متر)، وغالباً لأنه كمبيوتر بدون GPS. قد يظهر الطيار بعيداً عن المؤسسة بمئات الأمتار.\n\nيُنصح باستخدام «موقع هاتف الطيار» أو لصق الإحداثيات من خرائط جوجل.\n\nهل تريد استخدام هذه القراءة رغم ذلك؟");
+      if(!ok){ setPhNote("لم يُستخدم الموقع. جرّب خيار هاتف الطيار أو خرائط جوجل.", true); return; }
+    }
+    fillPharmacyFields(best.coords.latitude, best.coords.longitude);
+    setPhNote("تم التقاط الإحداثيات (دقة ± " + acc + " متر). اضغط «حفظ الإعدادات العامة» لتثبيتها." + (acc > 50 ? " ⚠ الدقة ضعيفة." : ""), acc > 50);
+  }, 10000);
+}
+
+function onPhPaste(v){
+  const t = String(v || "").trim();
+  if(!t) return;
+  const r = parseLatLng(t);
+  if(r){
+    fillPharmacyFields(r.lat, r.lng);
+    setPhNote("تمت قراءة الإحداثيات من النص. اضغط «حفظ الإعدادات العامة» لتثبيتها.", false);
+  } else {
+    setPhNote("تعذّر قراءة الإحداثيات. الصق الرابط الطويل من خرائط جوجل أو اكتب: 30.0444, 31.2357 (الروابط المختصرة غير مدعومة).", true);
+  }
+}
+
+function fillPhCourierSelect(){
+  const sel = document.getElementById("sPhFromCourier");
+  if(!sel) return;
+  const list = (S.couriers || []).filter(c => c.gps && typeof c.gps.lat === "number");
+  sel.innerHTML = list.length
+    ? list.map(c => `<option value="${c.id}">${escH(c.name)} (دقة ${c.gps.accuracy ? "± " + c.gps.accuracy + " م" : "غير معروفة"})</option>`).join("")
+    : '<option value="">لا يوجد طيار أرسل موقعه</option>';
+}
+function usePhoneLocationForPharmacy(){
+  const sel = document.getElementById("sPhFromCourier");
+  const c = sel && sel.value ? courierObj(sel.value) : null;
+  if(!c || !c.gps || typeof c.gps.lat !== "number"){
+    return alert("اختر طياراً فتح البرنامج وأرسل موقعه، ويفضّل أن يكون واقفاً عند باب المؤسسة.");
+  }
+  const ageMin = Math.round((Date.now() - (c.gps.updatedAt || 0)) / 60000);
+  if(ageMin > 5){
+    return alert("آخر موقع لهذا الطيار قديم (منذ " + ageMin + " دقيقة). افتح البرنامج على هاتفه وانتظر لحظات ثم حاول مرة أخرى.");
+  }
+  const acc = Number(c.gps.accuracy || 0);
+  if(acc > 50 && !confirm("دقة موقع هاتف الطيار ضعيفة (± " + Math.round(acc) + " متر). يُفضّل الوقوف عند نافذة أو باب مفتوح لتحسين الدقة. هل تريد المتابعة؟")) return;
+  fillPharmacyFields(c.gps.lat, c.gps.lng);
+  setPhNote("تم أخذ الموقع من هاتف «" + c.name + "»" + (acc ? " (دقة ± " + Math.round(acc) + " متر)" : "") + ". اضغط «حفظ الإعدادات العامة» لتثبيته.", acc > 50);
 }
 
 function calcDistanceMeters(lat1, lng1, lat2, lng2){
@@ -3882,12 +3957,14 @@ function checkIdleOutOfPharmacyZone(courier){
   if(typeof lat !== "number" || typeof lng !== "number") return { alerted: false };
 
   const distMeters = Math.round(calcDistanceMeters(lat, lng, phLat, phLng));
-  if(distMeters > radius){
+  // نأخذ دقة الـ GPS في الحسبان: لا ننبّه إلا إذا كان الطيار خارج النطاق حتى بعد خصم هامش الخطأ
+  const acc = Math.min(Math.max(Number(courier.gps?.accuracy || 0), 0), 300);
+  if(distMeters - acc > radius){
     return {
       alerted: true,
       distMeters,
       radius,
-      message: `⚠ تنبيه: أنت مسجل دخول ولا توجد لديك جولة حالياً، وأنت خارج نطاق المؤسسة بمسافة ${distMeters} متر (المسموح ${radius} متر). برجاء العودة أو مراجعة المؤسسة.`
+      message: `⚠ تنبيه: أنت مسجَّل الدخول ولا توجد لديك جولة حالياً، وأنت خارج نطاق المؤسسة بمسافة ${distMeters} متر (المسموح ${radius} متر${acc ? "، ودقة الموقع ± " + Math.round(acc) + " متر" : ""}). يرجى العودة أو مراجعة المؤسسة.`
     };
   }
   return { alerted: false, distMeters, radius };
@@ -5620,6 +5697,35 @@ const GPS_REQUIRED_MSG = "يرجى تفعيل خدمة الموقع ليعمل �
 
 /* ===== تتبع الخلفية داخل تطبيق الأندرويد (Capacitor) — يعمل فقط داخل الـ APK، ويتجاهله المتصفح العادي ===== */
 let nativeWatcherId = null, nativeWatcherCourier = null;
+let nativeBgState = "none", nativeBgMsg = "", nativeLastLocAt = 0, nativeBgFailed = false;   // none | starting | ok | noplugin | denied | error
+function isNativeShell(){
+  try{
+    const C = window.Capacitor;
+    if(window.androidBridge) return true;
+    return !!(C && C.isNativePlatform && C.isNativePlatform());
+  }catch(_){ return false; }
+}
+let capRuntimePromise = null;
+function ensureCapacitorRuntime(){
+  // داخل التطبيق فقط: إن لم تكن مكتبة Capacitor متاحة للصفحة (لأنها تُحمَّل من رابط خارجي) نحمّلها من الشبكة
+  if(!isNativeShell()) return Promise.resolve(false);
+  if(window.Capacitor && window.Capacitor.registerPlugin) return Promise.resolve(true);
+  if(capRuntimePromise) return capRuntimePromise;
+  capRuntimePromise = new Promise(resolve => {
+    const ready = () => !!(window.Capacitor && window.Capacitor.registerPlugin);
+    const load = (src, next) => {
+      const sc = document.createElement("script");
+      sc.src = src;
+      sc.onload = () => { if(ready()) resolve(true); else if(next) next(); else resolve(false); };
+      sc.onerror = () => { if(next) next(); else resolve(false); };
+      document.head.appendChild(sc);
+    };
+    // أولاً النسخة المضمَّنة داخل التطبيق (تُنسخ أثناء البناء)، وإن لم توجد فمن الشبكة
+    load("capacitor-core.js", () => load("https://cdn.jsdelivr.net/npm/@capacitor/core@6.1.2/dist/capacitor.js", null));
+    setTimeout(() => resolve(ready()), 10000);
+  });
+  return capRuntimePromise;
+}
 function nativeBgGeo(){
   try{
     const C = window.Capacitor;
@@ -5628,8 +5734,10 @@ function nativeBgGeo(){
   }catch(_){ return null; }
 }
 async function startNativeBgGeo(courierId){
+  nativeBgState = "starting";
+  await ensureCapacitorRuntime();
   const BG = nativeBgGeo();
-  if(!BG) return false;
+  if(!BG){ nativeBgState = "noplugin"; return false; }
   if(nativeWatcherId && nativeWatcherCourier === courierId) return true;
   try{
     nativeWatcherCourier = courierId;
@@ -5642,19 +5750,39 @@ async function startNativeBgGeo(courierId){
     }, (loc, err) => {
       if(err){
         if(err.code === "NOT_AUTHORIZED"){
+          nativeBgState = "denied";
           try{ if(confirm("يلزم السماح بالموقع «طوال الوقت» لاستمرار التتبّع مع إغلاق الشاشة. هل تريد فتح الإعدادات؟")) BG.openSettings(); }catch(_){}
         }
         return;
       }
       if(!loc) return;
+      nativeBgState = "ok"; nativeLastLocAt = Date.now();
       handleGeoSuccess(courierId, { coords: {
         latitude: loc.latitude, longitude: loc.longitude,
         accuracy: loc.accuracy,
         speed: (typeof loc.speed === "number" && isFinite(loc.speed) && loc.speed >= 0) ? loc.speed : null
       }, timestamp: loc.time || Date.now() });
     });
+    if(nativeBgState === "starting") nativeBgState = "ok";
     return true;
-  }catch(_){ nativeWatcherId = null; nativeWatcherCourier = null; return false; }
+  }catch(e){
+    nativeWatcherId = null; nativeWatcherCourier = null;
+    nativeBgState = "error"; nativeBgMsg = String((e && (e.message || e.code)) || e || "").slice(0, 80);
+    return false;
+  }
+}
+function gpsModeText(){
+  if(!isNativeShell()) return { cls: "info", t: "ℹ التتبع عبر المتصفح: يتوقف عند إغلاق الشاشة أو مغادرة الصفحة. للتتبع في الخلفية استخدم تطبيق الأندرويد." };
+  if(nativeBgState === "ok"){
+    if(!nativeLastLocAt) return { cls: "info", t: "⏳ تتبّع الخلفية قيد التشغيل: بانتظار أول موقع..." };
+    const ageMin = Math.round((Date.now() - nativeLastLocAt) / 60000);
+    if(ageMin >= 3) return { cls: "bad", t: "⚠ لم يصل موقع من خدمة الخلفية منذ " + ageMin + " دقيقة. قد يكون النظام قد أوقفها: اجعل التطبيق «بدون قيود» في إعدادات البطارية." };
+    return { cls: "ok", t: "✔ تتبّع الخلفية مفعّل: يستمر مع إغلاق الشاشة (بشرط ألا يكون التطبيق مقيّداً من البطارية)." };
+  }
+  if(nativeBgState === "denied") return { cls: "bad", t: "⚠ إذن الموقع غير كافٍ: افتح إعدادات التطبيق ← الأذونات ← الموقع، واختر «السماح طوال الوقت»." };
+  if(nativeBgState === "noplugin") return { cls: "bad", t: "⚠ تعذّر تفعيل تتبّع الخلفية (مكوّن التتبع غير متاح): سيتوقف التتبع عند إغلاق الشاشة." };
+  if(nativeBgState === "error") return { cls: "bad", t: "⚠ تعذّر تفعيل تتبّع الخلفية: " + (nativeBgMsg || "خطأ غير معروف") };
+  return { cls: "info", t: "⏳ جارٍ تجهيز تتبّع الخلفية..." };
 }
 function stopNativeBgGeo(){
   const BG = nativeBgGeo();
@@ -5885,6 +6013,7 @@ function handleGeoSuccess(courierId, pos){
     lng: Number(pos.coords.longitude.toFixed(6)),
     accuracy: Math.round(Number(pos.coords.accuracy || 0)),
     skewMs: clockOffsetMs,
+    bg: !!nativeWatcherId,
     updatedAt: Date.now(),
     lockedOn: true
   };
@@ -5921,10 +6050,10 @@ function startGpsWatchForCourier(courierId){
   if(gpsWatchByCourier[courierId]) return;
 
   // داخل تطبيق الأندرويد: نستخدم تتبّع الخلفية. وإن فشل نرجع لتتبّع المتصفح العادي.
-  if(nativeBgGeo()){
+  if(isNativeShell() && !nativeBgFailed){
     gpsWatchByCourier[courierId] = "native";
     startNativeBgGeo(courierId).then(ok => {
-      if(!ok){ gpsWatchByCourier[courierId] = null; startWebGpsWatch(); }
+      if(!ok){ nativeBgFailed = true; gpsWatchByCourier[courierId] = null; startWebGpsWatch(); }
     });
     return;
   }
@@ -5962,6 +6091,12 @@ function updateMobileGpsUi(c, labelText){
   const diagEl = document.getElementById("mGpsDiag");
   if(diagEl){
     diagEl.textContent = `الرابط: ${window.location.origin || window.location.protocol} (${window.isSecureContext ? "آمن" : "غير آمن"})`;
+  }
+  const modeEl = document.getElementById("mGpsMode");
+  if(modeEl){
+    const m = gpsModeText();
+    modeEl.textContent = m.t;
+    modeEl.style.color = m.cls === "ok" ? "#047857" : (m.cls === "bad" ? "#b91c1c" : "#475569");
   }
   if(!stEl) return;
   if(labelText){
@@ -6195,6 +6330,7 @@ function syncHeader(){
   document.getElementById("sMin").value = S.mins;
   document.getElementById("sWorkStart").value = S.workStart || "09:00";
   document.getElementById("sWorkEnd").value = S.workEnd || "23:00";
+  fillPhCourierSelect();
   document.getElementById("sPhLat").value = S.phLat ?? "";
   document.getElementById("sPhLng").value = S.phLng ?? "";
   document.getElementById("sPhRadius").value = S.phRadiusMeters || 150;
