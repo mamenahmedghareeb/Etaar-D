@@ -28,10 +28,42 @@ jobs:
         run: |
           npm install
 
+      - name: Ensure background-geolocation plugin and legacy bridge
+        run: |
+          grep -q "background-geolocation" package.json || npm install @capacitor-community/background-geolocation --legacy-peer-deps
+          node -e '
+          const fs = require("fs");
+          if (fs.existsSync("capacitor.config.json")) {
+            const c = JSON.parse(fs.readFileSync("capacitor.config.json", "utf8"));
+            c.android = c.android || {};
+            c.android.useLegacyBridge = true;
+            fs.writeFileSync("capacitor.config.json", JSON.stringify(c, null, 2));
+            console.log("capacitor.config.json after patch:");
+            console.log(JSON.stringify(c, null, 2));
+          } else {
+            console.log("NOTE: capacitor.config.json not found (maybe .ts/.js) - set android.useLegacyBridge manually");
+          }
+          '
+
+      - name: Verify the bundled web app (www/index.html) is the latest version
+        run: |
+          ls -la www || true
+          if [ ! -f www/index.html ]; then echo "ERROR: www/index.html is missing"; exit 1; fi
+          for k in startNativeBgGeo gpsModeText; do
+            if grep -q "$k" www/index.html; then echo "OK   www/index.html contains $k"; else echo "ERROR: www/index.html is an OLD version (missing $k). Replace it with the latest index.html and commit."; exit 1; fi
+          done
+
+      - name: Copy Capacitor runtime into www
+        run: |
+          ls node_modules/@capacitor/core/dist | head -20 || true
+          cp node_modules/@capacitor/core/dist/capacitor.js www/capacitor-core.js && echo "copied capacitor-core.js" || echo "WARNING: capacitor.js not found (page will load it from the CDN instead)"
+
       - name: Add Android platform & sync
         run: |
           npx cap add android
           npx cap sync android
+          echo "--- Capacitor plugins found for Android ---"
+          npx cap ls android || true
 
       - name: Generate Android App Icon from logo
         run: |
@@ -66,6 +98,8 @@ jobs:
               "android.permission.FOREGROUND_SERVICE",
               "android.permission.FOREGROUND_SERVICE_LOCATION",
               "android.permission.ACCESS_NETWORK_STATE",
+              "android.permission.POST_NOTIFICATIONS",
+              "android.permission.WAKE_LOCK",
           ]
           lines_to_add = [f"    <uses-permission android:name=\"{p}\" />" for p in perms if p not in xml]
 
@@ -75,6 +109,7 @@ jobs:
                   xml = xml.replace("<application", injection + "    <application", 1)
 
           manifest_path.write_text(xml, encoding="utf-8")
+          print(xml)
           '
 
       - name: Build Debug APK
@@ -82,6 +117,16 @@ jobs:
           cd android
           chmod +x gradlew
           ./gradlew assembleDebug
+
+      - name: Verify permissions in the final merged manifest
+        run: |
+          M=$(find android/app/build -path "*merged_manifests*" -name AndroidManifest.xml | head -1)
+          echo "Merged manifest: $M"
+          for p in ACCESS_BACKGROUND_LOCATION FOREGROUND_SERVICE_LOCATION POST_NOTIFICATIONS CAMERA; do
+            if grep -q "android.permission.$p" "$M"; then echo "OK      $p"; else echo "MISSING $p"; exit 1; fi
+          done
+          echo "--- services (foreground service type) ---"
+          grep -n "foregroundServiceType" "$M" || echo "WARNING: no foregroundServiceType found in merged manifest"
 
       - name: Upload Etaar-D APK
         uses: actions/upload-artifact@v4
