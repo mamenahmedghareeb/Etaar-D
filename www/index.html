@@ -1302,6 +1302,10 @@ html[data-theme="dark"] .punch-logo.pending .pl-tx{color:#fbbf24}
           <div class="route-btns" id="courierRouteButtons"></div>
         </div>
 
+        <div class="m-cash lcd" id="aCash" style="max-width:380px;margin:0 0 8px">
+          <span class="lcd-lbl">💵 عدّاد النقدية (إجمالي الجولة)</span>
+          <span class="lcd-row"><span class="lcd-val" id="aCashVal"></span><span class="lcd-unit">ج.م</span></span>
+        </div>
         <div id="sumBar" class="summary-strip" style="font-weight:bold"></div>
         <div style="overflow-x:auto">
           <table>
@@ -2967,33 +2971,122 @@ function persistLocalOnly(){
   try{ S.savedDrafts = deliveryDrafts; writeRawStore(JSON.stringify(S)); }catch(_){}
 }
 /* حفظ بيانات الطيار فقط (GPS والعدادات) على عقدته في Firebase بدل رفع كل البيانات كل ٤٥ ثانية */
-async function persistCourierOnly(courierId){
+/* ===== حالة الطيار: متاح / غير متاح (حسب آخر ظهور) ===== */
+const PRESENCE_MS = 30000;
+function courierPresence(c){
+  const last = Math.max(Number((c && c.lastSeenAt) || 0), Number((c && c.gps && c.gps.updatedAt) || 0));
+  const explicitOff = !!c && c.online === false;
+  return { online: !!last && !explicitOff && (Date.now() - last) < PRESENCE_MS, last };
+}
+function presenceAgoText(last){
+  if(!last) return "لم يظهر بعد";
+  const sec = Math.max(0, Math.round((Date.now() - last) / 1000));
+  return "منذ " + (sec < 90 ? sec + " ث" : (sec < 5400 ? Math.round(sec / 60) + " د" : Math.round(sec / 3600) + " س"));
+}
+let hbIdxCheckedAt = 0, hbIdxCid = "";
+async function patchCourierRemote(cid, fields){
+  try{
+    if(isSecureMode() && !fbSession) return false;
+    const idx = S.couriers.findIndex(x => x.id === cid);
+    if(idx < 0) return false;
+    const base = FIREBASE_DB_URL.replace(/\.json$/, "");
+    if(hbIdxCid !== cid || Date.now() - hbIdxCheckedAt > 60000){
+      const chk = await fbFetchSmart(base + "/couriers/" + idx + "/id.json", { cache: "no-store" });
+      if(!chk.ok || (await chk.json()) !== cid) return false;
+      hbIdxCid = cid; hbIdxCheckedAt = Date.now();
+    }
+    const r = await fbFetchSmart(base + "/couriers/" + idx + ".json", { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify(fields) });
+    return !!(r && r.ok);
+  }catch(_){ return false; }
+}
+let hbBusy = false;
+async function sendHeartbeat(){
+  const cid = S.loggedInCourierId;
+  if(S.activeViewRole !== "courier" || !cid || hbBusy) return;
+  const c = courierObj(cid);
+  if(!c) return;
+  hbBusy = true;
+  c.lastSeenAt = Date.now(); c.online = true;
+  try{ await patchCourierRemote(cid, { lastSeenAt: c.lastSeenAt, online: true }); }finally{ hbBusy = false; }
+}
+setInterval(sendHeartbeat, 5000);
+function markCourierOffline(cid){
+  const c = courierObj(cid);
+  if(!c) return;
+  c.online = false; c.lastSeenAt = 0;
+  patchCourierRemote(cid, { lastSeenAt: 0, online: false });
+}
+setInterval(() => {
+  const gv = document.getElementById("v-gps");
+  if(S.activeViewRole !== "courier" && gv && gv.style.display === "block") drawGpsTab();
+}, 5000);
+
+/* رفع المواقع عبر طبقة HTTP الأصلية في تطبيق الأندرويد: أندرويد يبطّئ/يوقف طلبات الإنترنت الصادرة من الصفحة بعد دقائق في الخلفية، أما الطلبات الأصلية فتستمر */
+const gpsUpload = { at: 0, ok: null, via: "", err: "" };
+function nativeHttp(){
+  try{
+    if(!isNativeShell()) return null;
+    const C = window.Capacitor;
+    if(!C) return null;
+    return (C.Plugins && C.Plugins.CapacitorHttp) || (C.registerPlugin ? C.registerPlugin("CapacitorHttp") : null);
+  }catch(_){ return null; }
+}
+async function fbFetchSmart(url, opts = {}){
+  const H = nativeHttp();
+  if(!H || !H.request) return fbFetch(url, opts);
+  if(isSecureMode() && !fbSession) throw new Error("NO_SESSION");
+  const tok = await fbGetToken();
+  const u = tok ? url + (url.includes("?") ? "&" : "?") + "auth=" + encodeURIComponent(tok) : url;
+  let data;
+  if(opts.body){ try{ data = JSON.parse(opts.body); }catch(_){ data = opts.body; } }
+  try{
+    const r = await H.request({ url: u, method: opts.method || "GET", headers: opts.headers || {}, data, responseType: "json", connectTimeout: 15000, readTimeout: 15000 });
+    if(r.status === 401 || r.status === 403) return fbFetch(url, opts);   // انتهت الجلسة: نترك المسار العادي يجدّدها
+    return { ok: r.status >= 200 && r.status < 300, status: r.status, via: "native", json: async () => r.data };
+  }catch(_){
+    return fbFetch(url, opts);
+  }
+}
+let cUpLast = 0, cUpTimer = null;
+function persistCourierOnly(courierId){
+  const now = Date.now();
+  if(now - cUpLast < 3000){          // لا نرفع أكثر من مرة كل 3 ثوانٍ؛ آخر موقع يُرفع بعد انتهاء المهلة
+    if(!cUpTimer) cUpTimer = setTimeout(() => { cUpTimer = null; persistCourierOnly(courierId); }, 3000 - (now - cUpLast));
+    return;
+  }
+  cUpLast = now;
+  return persistCourierOnlyNow(courierId);
+}
+async function persistCourierOnlyNow(courierId){
   persistLocalOnly();
   try{
     if(isSecureMode() && !fbSession) return;
     const idx = S.couriers.findIndex(c => c.id === courierId);
     if(idx < 0) return;
     const base = FIREBASE_DB_URL.replace(/\.json$/, "");
-    const chk = await fbFetch(base + "/couriers/" + idx + "/id.json", { cache: "no-store" });
-    if(!chk.ok) return;
+    const chk = await fbFetchSmart(base + "/couriers/" + idx + "/id.json", { cache: "no-store" });
+    if(!chk.ok){ gpsUpload.at = Date.now(); gpsUpload.ok = false; gpsUpload.err = "HTTP " + chk.status; return; }
     const remoteId = await chk.json();
     if(remoteId !== courierId) return; // ترتيب الطيارين اختلف: نترك المزامنة الكاملة تتولى الأمر
     const body = { ...S.couriers[idx] };
     if(isSecureMode()) delete body.pass;
-    await fbFetch(base + "/couriers/" + idx + ".json", {
+    const up = await fbFetchSmart(base + "/couriers/" + idx + ".json", {
       method: "PUT",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(body)
     });
+    gpsUpload.at = Date.now(); gpsUpload.ok = !!(up && up.ok); gpsUpload.via = (up && up.via) || "web"; gpsUpload.err = up && up.ok ? "" : ("HTTP " + (up ? up.status : "؟"));
     // دقائق الخروج من المؤسسة دون أوردرات: حقلان فقط، بدون لمس حالة البصمة أو الطلبات المعلّقة
     const prec = S.punchByDate && S.punchByDate[todayISO] && S.punchByDate[todayISO][courierId];
     if(prec && prec.arrived === true && typeof prec.idleOutMs === "number"){
       const pbase = base + "/punchByDate/" + todayISO + "/" + courierId;
       const hdr = { "Content-Type": "application/json" };
-      await fbFetch(pbase + "/idleOutMs.json", { method: "PUT", headers: hdr, body: JSON.stringify(prec.idleOutMs) });
-      if(prec.idleProbe) await fbFetch(pbase + "/idleProbe.json", { method: "PUT", headers: hdr, body: JSON.stringify(prec.idleProbe) });
+      await fbFetchSmart(pbase + "/idleOutMs.json", { method: "PUT", headers: hdr, body: JSON.stringify(prec.idleOutMs) });
+      if(prec.idleProbe) await fbFetchSmart(pbase + "/idleProbe.json", { method: "PUT", headers: hdr, body: JSON.stringify(prec.idleProbe) });
     }
-  }catch(_){}
+  }catch(e){
+    gpsUpload.at = Date.now(); gpsUpload.ok = false; gpsUpload.err = String((e && e.message) || e || "network").slice(0, 50);
+  }
 }
 /* ===== مزامنة الساعة مع خادم Firebase ===== */
 function showClockBanner(ms){
@@ -5698,6 +5791,30 @@ const GPS_REQUIRED_MSG = "يرجى تفعيل خدمة الموقع ليعمل �
 /* ===== تتبع الخلفية داخل تطبيق الأندرويد (Capacitor) — يعمل فقط داخل الـ APK، ويتجاهله المتصفح العادي ===== */
 let nativeWatcherId = null, nativeWatcherCourier = null;
 let nativeBgState = "none", nativeBgMsg = "", nativeLastLocAt = 0, nativeBgFailed = false;   // none | starting | ok | noplugin | denied | error
+const bgDiag = { hiddenSince: 0, hiddenFixes: 0, absMin: 0, absFixes: -1 };
+document.addEventListener("visibilitychange", () => {
+  if(!isNativeShell()) return;
+  if(document.visibilityState === "hidden"){ bgDiag.hiddenSince = Date.now(); bgDiag.hiddenFixes = 0; }
+  else if(bgDiag.hiddenSince){
+    bgDiag.absMin = Math.round((Date.now() - bgDiag.hiddenSince) / 60000 * 10) / 10;
+    bgDiag.absFixes = bgDiag.hiddenFixes;
+    bgDiag.hiddenSince = 0;
+  }
+});
+/* يطلب إذن الإشعارات (أندرويد 13+) كي يظهر إشعار خدمة التتبع ولا يوقفها النظام */
+let notifAsked = false;
+async function ensureNotifPermission(){
+  if(notifAsked || !isNativeShell()) return;
+  notifAsked = true;
+  try{
+    await ensureCapacitorRuntime();
+    const C = window.Capacitor;
+    const LN = (C.Plugins && C.Plugins.LocalNotifications) || (C.registerPlugin ? C.registerPlugin("LocalNotifications") : null);
+    if(!LN) return;
+    const st = await LN.checkPermissions();
+    if(st && st.display !== "granted") await LN.requestPermissions();
+  }catch(_){}
+}
 function isNativeShell(){
   try{
     const C = window.Capacitor;
@@ -5736,6 +5853,7 @@ function nativeBgGeo(){
 async function startNativeBgGeo(courierId){
   nativeBgState = "starting";
   await ensureCapacitorRuntime();
+  await ensureNotifPermission();
   const BG = nativeBgGeo();
   if(!BG){ nativeBgState = "noplugin"; return false; }
   if(nativeWatcherId && nativeWatcherCourier === courierId) return true;
@@ -5746,7 +5864,7 @@ async function startNativeBgGeo(courierId){
       backgroundMessage: "جارٍ تتبّع موقعك أثناء العمل",
       requestPermissions: true,
       stale: false,
-      distanceFilter: 5
+      distanceFilter: 0
     }, (loc, err) => {
       if(err){
         if(err.code === "NOT_AUTHORIZED"){
@@ -5757,6 +5875,7 @@ async function startNativeBgGeo(courierId){
       }
       if(!loc) return;
       nativeBgState = "ok"; nativeLastLocAt = Date.now();
+      if(document.visibilityState === "hidden") bgDiag.hiddenFixes++;
       handleGeoSuccess(courierId, { coords: {
         latitude: loc.latitude, longitude: loc.longitude,
         accuracy: loc.accuracy,
@@ -5771,7 +5890,23 @@ async function startNativeBgGeo(courierId){
     return false;
   }
 }
+function gpsUploadText(){
+  if(!gpsUpload.at) return "";
+  const sec = Math.round((Date.now() - gpsUpload.at) / 1000);
+  const ago = sec < 90 ? sec + " ث" : Math.round(sec / 60) + " د";
+  return gpsUpload.ok
+    ? " — آخر رفع للموقع ✔ منذ " + ago + (gpsUpload.via === "native" ? " (أصلي)" : " (متصفح)")
+    : " — آخر رفع للموقع ✖ منذ " + ago + " (" + (gpsUpload.err || "خطأ") + ")";
+}
+function gpsAbsenceText(){
+  if(bgDiag.absFixes < 0) return "";
+  return " — آخر غياب عن الشاشة (" + bgDiag.absMin + " د): وصل " + bgDiag.absFixes + " موقع";
+}
 function gpsModeText(){
+  const m = gpsModeText0();
+  return { cls: m.cls, t: m.t + gpsUploadText() + gpsAbsenceText() };
+}
+function gpsModeText0(){
   if(!isNativeShell()) return { cls: "info", t: "ℹ التتبع عبر المتصفح: يتوقف عند إغلاق الشاشة أو مغادرة الصفحة. للتتبع في الخلفية استخدم تطبيق الأندرويد." };
   if(nativeBgState === "ok"){
     if(!nativeLastLocAt) return { cls: "info", t: "⏳ تتبّع الخلفية قيد التشغيل: بانتظار أول موقع..." };
@@ -6017,6 +6152,7 @@ function handleGeoSuccess(courierId, pos){
     updatedAt: Date.now(),
     lockedOn: true
   };
+  c.lastSeenAt = c.gps.updatedAt; c.online = true;
   if(S.activeViewRole === "courier" && S.loggedInCourierId === courierId){
     trackIdleOutsideMinutes(c, c.gps.updatedAt);
   }
@@ -6141,7 +6277,7 @@ function drawGpsChips(){
   if(!box) return;
   const list = S.couriers.filter(c => c.gps && typeof c.gps.lat === "number");
   box.innerHTML = `<button type="button" class="sm ${gpsFollowId ? "l" : "b on"}" onclick="gpsFollowCourier(null)">🗺 الكل</button>` +
-    list.map(c => `<button type="button" class="sm ${gpsFollowId === c.id ? "b on" : "l"}" onclick="gpsFollowCourier('${c.id}')">🛵 ${escH(c.name)}</button>`).join("") +
+    list.map(c => `<button type="button" class="sm ${gpsFollowId === c.id ? "b on" : "l"}" onclick="gpsFollowCourier('${c.id}')">${courierPresence(c).online ? "🟢" : "⚪"} ${escH(c.name)}</button>`).join("") +
     `<button type="button" class="sm ${gpsShowCust ? "b on" : "l"}" style="margin-inline-start:auto" onclick="toggleGpsCustomers()">👥 العملاء (${(S.customers || []).filter(custHasLoc).length})</button>`;
 }
 
@@ -6170,8 +6306,8 @@ function updateGpsLiveMap(){
 
   live.forEach(c => {
     const ll = [c.gps.lat, c.gps.lng];
-    const stale = !c.gps.updatedAt || (now - c.gps.updatedAt) > 120000;
-    const html = motoPin(c.name, stale);
+    const stale = !courierPresence(c).online;
+    const html = motoPin(c.name + (stale ? " (غير متاح)" : ""), stale);
     let mk = gpsMarkers[c.id];
     if(!mk){
       mk = L.marker(ll, { icon: L.divIcon({ className: "gps-mv", html, iconSize: [0, 0] }), zIndexOffset: 500 }).addTo(m);
@@ -6227,7 +6363,11 @@ function drawGpsTab(){
         const mapsUrl = hasGps ? `https://maps.google.com/?q=${c.gps.lat},${c.gps.lng}` : "";
         return `<tr>
           <td><b>${escH(c.name)}</b></td>
-          <td>${hasGps ? `<span class="tag-done">متصل GPS</span>` : `<span class="tag-wait">بانتظار الموقع</span>`}</td>
+          <td>${(() => {
+            const pr = courierPresence(c);
+            if(pr.online) return `<span class="tag-done">🟢 متاح</span>`;
+            return `<span class="tag-wait">⚪ غير متاح</span><div style="font-size:11px;color:var(--muted)">آخر ظهور: ${escH(presenceAgoText(pr.last))}</div>`;
+          })()}</td>
           <td>${hasGps ? `${c.gps.lat}, ${c.gps.lng}` : "-"}</td>
           <td>${hasGps ? formatTime(c.gps.updatedAt) : "-"}</td>
           <td style="white-space:nowrap">${hasGps
@@ -6323,7 +6463,9 @@ function syncHeader(){
   document.getElementById("staffSessionBar").textContent = isCourierView
     ? `الوضع الحالي: شاشة الديلفري (${curC ? escH(curC.name) : "غير مسجل"})`
     : `الوضع الحالي: شاشة الإدارة — ${st ? escH(st.name) + " (" + escH(st.user) + ")" : "غير محدد"} • مواعيد العمل: ${S.workStart || "09:00"} - ${S.workEnd || "23:00"}`;
-  document.getElementById("cashBtn").textContent = "عدّاد النقدية: " + (S.showCash ? "ظاهر" : "مخفي");
+  const cashBtnEl = document.getElementById("cashBtn");
+  cashBtnEl.textContent = "عدّاد النقدية: " + (!S.hideAdminCash ? "ظاهر" : "مخفي");
+  cashBtnEl.style.display = isCourierView ? "none" : "";
   document.getElementById("startBtn").style.display = S.active ? "none" : "inline-block";
   document.getElementById("endBtn").style.display = S.active ? "inline-block" : "none";
   document.getElementById("sName").value = phN();
@@ -6673,7 +6815,7 @@ document.addEventListener("mousedown", e => {
 });
 
 function toggleCash(){
-  S.showCash = !S.showCash;
+  S.hideAdminCash = !S.hideAdminCash;
   persist();
   syncHeader();
   draw();
@@ -6849,6 +6991,8 @@ function loginCourier(){
 
 function logoutCourier(){
   closeBarcodeScanner();
+  const outCid = S.loggedInCourierId;
+  if(outCid){ stopGpsWatchForCourier(outCid); markCourierOffline(outCid); }
   S.loggedInCourierId = null;
   S.openId = null;
   persist();
@@ -8425,7 +8569,12 @@ function drawAdminTable(nowTs){
   const fltC = fltSel ? (fltSel.value || "all") : "all";
   const visibleOrds = S.ords.filter(o => fltC === "all" || o.courierId === fltC);
   const t = totals(visibleOrds);
-  document.getElementById("sumBar").textContent = `كاش: ${f(t.cash)} | محول: ${f(t.tr)} | آجل: ${f(t.cr)}`;
+  document.getElementById("sumBar").textContent = `نقدي: ${f(t.cash)} | محول: ${f(t.tr)} | آجل: ${f(t.cr)}`;
+  const aCashEl = document.getElementById("aCash");
+  if(aCashEl){
+    aCashEl.style.display = S.hideAdminCash ? "none" : "flex";
+    document.getElementById("aCashVal").innerHTML = seg7Html(Number(t.cash || 0).toFixed(2));
+  }
 
   const returnCourierIds = fltC === "all"
     ? [...new Set(S.ords.map(o => o.courierId).filter(Boolean))]
@@ -8658,7 +8807,7 @@ function drawMobile(nowTs = Date.now()){
 
   const myOrds = S.ords.filter(o => o.courierId === curCourier.id);
   const myT = totals(myOrds);
-  const canSeeCash = S.showCash && !!curCourier.perms?.canSeeCash;
+  const canSeeCash = !!curCourier.perms?.canSeeCash;   // تتحكم به الإدارة من صلاحيات الطيار
   const mCash = document.getElementById("mCash");
   mCash.style.display = canSeeCash ? "flex" : "none";
   document.getElementById("mCashVal").innerHTML = seg7Html(Number(myT.cash || 0).toFixed(2));
@@ -9295,6 +9444,11 @@ async function pullCouriersLive(){
       if(!c) return;
       const rt = Number((r.gps && r.gps.updatedAt) || 0), lt = Number((c.gps && c.gps.updatedAt) || 0);
       if(rt > lt){ c.gps = r.gps; if(r.trip) c.trip = r.trip; changed = true; }
+      if(Number(r.lastSeenAt || 0) !== Number(c.lastSeenAt || 0) || (r.online !== undefined && r.online !== c.online)){
+        c.lastSeenAt = Number(r.lastSeenAt || 0);
+        if(r.online !== undefined) c.online = r.online;
+        changed = true;
+      }
     });
     if(changed){
       persistLocalOnly();
