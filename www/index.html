@@ -1999,6 +1999,7 @@ html[data-theme="dark"] .punch-logo.pending .pl-tx{color:#fbbf24}
           <label><input type="checkbox" id="permCash" checked> رؤية عدّاد النقدية الخاص به</label>
           <label><input type="checkbox" id="permCreditTr" checked> تسجيل الدفع الآجل والتحويل</label>
           <label><input type="checkbox" id="permEditAmt" checked> تعديل المبلغ المستلم يدوياً</label>
+<label><input type="checkbox" id="permGpsGuard"> إلزام فتح الموقع (GPS): تنبيه للإدارة وخروج تلقائي بعد ٥ دقائق</label>
         </div>
 
         <div style="display:flex;gap:8px;flex-wrap:wrap">
@@ -2921,6 +2922,7 @@ async function pullFromFirebaseIfNewer(force = false){
       S.messages = mergeChatLists(keepMessages, remoteData.messages);
       S.activeViewRole = keepRole;
       if(!force) notifyDeliveries(prevOrdStatus, S.ords);
+      S.loggedInCourierId = null; // جلسة الطيار خاصة بكل جهاز
       if(keepCourierId && S.couriers.some(c => c.id === keepCourierId && c.active)){
         S.loggedInCourierId = keepCourierId;
       }
@@ -2955,7 +2957,7 @@ function persist(){
     S.updatedAt = Date.now();
     const serialized = JSON.stringify(S);
     writeRawStore(serialized);
-    const { messages: _chatOmit, ...stateWithoutChat0 } = S;
+    const { messages: _chatOmit, loggedInCourierId: _sessionOmit, ...stateWithoutChat0 } = S;
     const stateWithoutChat = withoutPendingReqs(stateWithoutChat0);
     if(isSecureMode()){
       stateWithoutChat.staffUsers = (stateWithoutChat.staffUsers || []).map(({ pass, ...r }) => r);
@@ -6140,6 +6142,7 @@ function drawTripCounters(){
 }
 
 function handleGeoSuccess(courierId, pos){
+  if(S.loggedInCourierId !== courierId){ stopGpsWatchForCourier(courierId); return; }
   const c = courierObj(courierId);
   if(!c) return;
   updateTripFromPosition(c, pos);
@@ -6167,6 +6170,7 @@ function handleGeoSuccess(courierId, pos){
 }
 
 function startGpsWatchForCourier(courierId){
+  Object.keys(gpsWatchByCourier).forEach(id => { if(id !== courierId && gpsWatchByCourier[id]){ stopGpsWatchForCourier(id); markCourierOffline(id); } });
   const c = courierObj(courierId);
   if(!c) return;
   c.gps = {
@@ -6365,7 +6369,8 @@ function drawGpsTab(){
           <td><b>${escH(c.name)}</b></td>
           <td>${(() => {
             const pr = courierPresence(c);
-            if(pr.online) return `<span class="tag-done">🟢 متاح</span>`;
+            if(c.perms?.gpsGuard && c.gpsAlert && c.gpsAlert.type !== "ok") return `<span class="tag-wait">🚫 ${c.gpsAlert.type === "logout" ? "خرج تلقائياً (قفل الموقع)" : "قفل الموقع"}</span>`;
+      if(pr.online) return `<span class="tag-done">🟢 متاح</span>`;
             return `<span class="tag-wait">⚪ غير متاح</span><div style="font-size:11px;color:var(--muted)">آخر ظهور: ${escH(presenceAgoText(pr.last))}</div>`;
           })()}</td>
           <td>${hasGps ? `${c.gps.lat}, ${c.gps.lng}` : "-"}</td>
@@ -6836,6 +6841,7 @@ function clearCourierForm(){
   document.getElementById("permCash").checked = true;
   document.getElementById("permCreditTr").checked = true;
   document.getElementById("permEditAmt").checked = true;
+  document.getElementById("permGpsGuard").checked = false;
 }
 
 function startEditCourier(id){
@@ -6855,6 +6861,7 @@ function startEditCourier(id){
   document.getElementById("permCash").checked = !!c.perms?.canSeeCash;
   document.getElementById("permCreditTr").checked = !!c.perms?.canCreditOrTransfer;
   document.getElementById("permEditAmt").checked = !!c.perms?.canEditAmount;
+  document.getElementById("permGpsGuard").checked = !!c.perms?.gpsGuard;
 }
 
 async function saveCourier(){
@@ -6868,7 +6875,8 @@ async function saveCourier(){
   const perms = {
     canSeeCash: document.getElementById("permCash").checked,
     canCreditOrTransfer: document.getElementById("permCreditTr").checked,
-    canEditAmount: document.getElementById("permEditAmt").checked
+    canEditAmount: document.getElementById("permEditAmt").checked,
+    gpsGuard: document.getElementById("permGpsGuard").checked
   };
 
   if(!name || !user || (!pass && !(secure && editing))) return alert("يرجى إدخال الاسم واسم المستخدم وكلمة المرور.");
@@ -9426,6 +9434,75 @@ setInterval(() => {
 
 /* سحب مواقع الطيارين فقط (بدون تحميل كل البيانات) حتى تتحرك النقطة على الخريطة لحظياً */
 let isPullingLive = false;
+/* ===== حارس الموقع: تحذير وعداد ٥ دقائق ثم خروج تلقائي ===== */
+const GPS_GRACE_MS = 5 * 60 * 1000, GPS_KEY = "etaar_gps_off";
+let gpsProbeAt = 0;
+function gpsOffGet(){ try{ return JSON.parse(localStorage.getItem(GPS_KEY) || "null"); }catch(_){ return window.gpsOffMem || null; } }
+function gpsOffSet(v){ window.gpsOffMem = v; try{ localStorage.setItem(GPS_KEY, JSON.stringify(v)); }catch(_){} }
+function sendGpsAlert(cid, type){
+  const c = courierObj(cid); if(!c) return;
+  c.gpsAlert = { type, at: Date.now() };
+  patchCourierRemote(cid, { gpsAlert: c.gpsAlert });
+}
+function gpsBanner(text){
+  let b = document.getElementById("gpsGuardBanner");
+  if(!text){ if(b) b.remove(); return; }
+  if(!b){
+    b = document.createElement("div"); b.id = "gpsGuardBanner";
+    b.style.cssText = "position:fixed;top:0;left:0;right:0;z-index:99999;background:#b91c1c;color:#fff;padding:14px;text-align:center;font-weight:700;direction:rtl";
+    document.body.appendChild(b);
+  }
+  b.textContent = text;
+}
+function gpsGuardOk(cid){
+  const o = gpsOffGet();
+  const a = courierObj(cid)?.gpsAlert;
+  if((o && o.cid === cid) || (a && a.type !== "ok")){ gpsOffSet(null); sendGpsAlert(cid, "ok"); }
+  gpsBanner("");
+}
+function gpsGuardTick(){
+  const cid = S.loggedInCourierId, c = cid && courierObj(cid);
+  if(S.activeViewRole !== "courier" || !c || !c.perms?.gpsGuard || !navigator.geolocation){ gpsBanner(""); return; }
+  const now = Date.now();
+  let o = gpsOffGet();
+  if(now - gpsProbeAt > 10000){
+    gpsProbeAt = now;
+    navigator.geolocation.getCurrentPosition(
+      () => gpsGuardOk(cid),
+      err => {
+        if(!err || err.code === 3 || S.loggedInCourierId !== cid) return; // المهلة وحدها لا تعني قفل الموقع
+        const cur = gpsOffGet();
+        if(!cur || cur.cid !== cid){ gpsOffSet({ cid, at: Date.now() }); sendGpsAlert(cid, "off"); playNotifySound("chat"); }
+      },
+      { enableHighAccuracy: true, maximumAge: 0, timeout: 9000 });
+  }
+  o = gpsOffGet();
+  if(!o || o.cid !== cid){ gpsBanner(""); return; }
+  const left = Math.ceil((o.at + GPS_GRACE_MS - now) / 1000);
+  if(left <= 0){
+    gpsOffSet(null); gpsBanner("");
+    sendGpsAlert(cid, "logout");
+    logoutCourier();
+    uiAlert("تم تسجيل خروجك تلقائياً لأن الموقع ظل مغلقاً ٥ دقائق.", { type: "warning" });
+    return;
+  }
+  gpsBanner("⚠ الموقع مغلق! افتح الـ GPS خلال " + Math.floor(left / 60) + ":" + String(left % 60).padStart(2, "0") + " وإلا سيتم تسجيل خروجك تلقائياً");
+}
+const gpsSeen = new Set();
+function checkGpsAlerts(){
+  if(S.activeViewRole === "courier" || !S.loggedInStaffId && isSecureMode() && !fbSession) return;
+  (S.couriers || []).forEach(c => {
+    const a = c.gpsAlert;
+    if(!a || a.type === "ok" || Date.now() - a.at > 600000 || gpsSeen.has(c.id + a.at)) return;
+    gpsSeen.add(c.id + a.at);
+    const t = a.type === "logout" ? "تم تسجيل خروج الموظف تلقائياً" : "الموظف قفل الموقع";
+    showToast("chat", "🚫 " + t, c.name, () => tab("gps"));
+    playNotifySound("chat");
+    showOsNotification("🚫 " + t, c.name, "gps-" + c.id, () => tab("gps"), true);
+  });
+}
+setInterval(() => { gpsGuardTick(); checkGpsAlerts(); }, 1000);
+
 async function pullCouriersLive(){
   if(isPullingLive) return;
   if(S.activeViewRole === "courier") return;
@@ -9442,6 +9519,7 @@ async function pullCouriersLive(){
       if(!r || !r.id) return;
       const c = S.couriers.find(x => x.id === r.id);
       if(!c) return;
+      if(r.gpsAlert && r.gpsAlert.at !== c.gpsAlert?.at){ c.gpsAlert = r.gpsAlert; changed = true; }
       const rt = Number((r.gps && r.gps.updatedAt) || 0), lt = Number((c.gps && c.gps.updatedAt) || 0);
       if(rt > lt){ c.gps = r.gps; if(r.trip) c.trip = r.trip; changed = true; }
       if(Number(r.lastSeenAt || 0) !== Number(c.lastSeenAt || 0) || (r.online !== undefined && r.online !== c.online)){
