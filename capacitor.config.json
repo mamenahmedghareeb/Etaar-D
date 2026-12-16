@@ -3,6 +3,7 @@
   "appName": "Etaar-D",
   "webDir": "www",
   "server": {
+    "url": "https://mute-rice-8a1f.acc-mohamed-amen.workers.dev/",
     "androidScheme": "https",
     "cleartext": true
   },
