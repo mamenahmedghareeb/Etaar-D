@@ -19,6 +19,7 @@
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.js"></script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Color+Emoji&display=swap" rel="stylesheet">
 <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 <title>المؤسسة — نظام إدارة الديلفري</title>
 <style>
@@ -297,17 +298,19 @@ tr.return-row.late-row{background:#fef2f2}
 .r-total{font-size:13px;font-weight:bold;display:flex;justify-content:space-between;margin-top:6px}
 
 @media print{
-  body *{visibility:hidden !important}
-  #thermalReceiptArea, #thermalReceiptArea *{visibility:visible !important}
+  html,body{height:auto !important;min-height:0 !important;margin:0 !important;padding:0 !important;background:#fff !important;overflow:visible !important}
+  body > *:not(#thermalReceiptArea){display:none !important}
   #thermalReceiptArea{
-    display:block !important;position:fixed !important;
-    top:0 !important;right:0 !important;width:100% !important;margin:0 !important;padding:0 !important
+    display:block !important;position:static !important;
+    width:100% !important;margin:0 !important;padding:0 !important
   }
   .receipt-sheet{
     border:0 !important;border-radius:0 !important;padding:4px !important;
-    max-width:none !important;width:100% !important
+    max-width:none !important;width:100% !important;box-shadow:none !important
   }
+  .r-pagebreak{display:block !important;page-break-after:always;break-after:page;height:0}
 }
+.r-pagebreak{display:none}
 
 .chat-badge{
   background:var(--bad);color:#fff;border-radius:999px;
@@ -384,8 +387,15 @@ tr.return-row.late-row{background:#fef2f2}
    تصميم جديد: ألوان من اللوجو (تركواز + أحمر)، خط عربي واضح، وإصلاح القص على الموبايل
    ===================================================================== */
 html{-webkit-text-size-adjust:100%}
-*{font-family:"Cairo",Tahoma,"Segoe UI",Arial,sans-serif}
+*{font-family:"Cairo",Tahoma,"Segoe UI",Arial,"Segoe UI Emoji","Noto Color Emoji",sans-serif}
 .receipt-sheet,.receipt-sheet *{font-family:Tahoma,"Courier New",Arial,sans-serif}
+.receipt-sheet,.receipt-sheet *{color:#000 !important;font-weight:700 !important}
+.receipt-sheet .r-title{font-size:16px}
+.receipt-sheet .r-sub,.receipt-sheet .r-stop-sub{font-size:12px}
+.receipt-sheet .r-meta,.receipt-sheet .r-stop{font-size:12.5px}
+.receipt-sheet .r-total{font-size:14px}
+.receipt-sheet .r-hr{border-top:2px dashed #000}
+.receipt-sheet .r-stop{border-bottom:2px dotted #000}
 body{background:var(--bg);color:var(--ink);line-height:1.6;font-size:14px;overflow-x:hidden}
 
 /* --- الإصلاح الأساسي: الشبكة كانت بتتمدد بعرض الجداول والتابات --- */
@@ -644,7 +654,7 @@ tfoot td{font-weight:bold;background:#f1f5f9}
 /* =====================================================================
    v5 — خط Cairo + الوضع الليلي + أيقونة الشات + موتوسيكل الخريطة
    ===================================================================== */
-body,button,input,select,textarea{font-family:"Cairo",Tahoma,"Segoe UI",Arial,sans-serif}
+body,button,input,select,textarea{font-family:"Cairo",Tahoma,"Segoe UI",Arial,"Segoe UI Emoji","Noto Color Emoji",sans-serif}
 body{line-height:1.65}
 header h1{font-weight:800}
 .theme-toggle{white-space:nowrap}
@@ -961,6 +971,14 @@ html[data-theme="dark"] .punch-logo.pending .pl-tx{color:#fbbf24}
 .punch-logo.out.locked .pl-ic::after{animation:none}
 .punch-logo.out.locked .pl-tx{color:var(--muted)}
 </style>
+<style>
+#adminPanel{padding-bottom:44px}
+#adminClock{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(8px + env(safe-area-inset-bottom));z-index:50;
+  background:var(--card);color:var(--ink);border:1px solid var(--line);border-radius:999px;padding:4px 14px;
+  font-size:13px;font-weight:700;white-space:nowrap;box-shadow:0 4px 14px rgba(0,0,0,.18);pointer-events:none}
+#adminClock:empty{display:none}
+</style>
+<style id="dynPrintStyle"></style>
 </head>
 <body>
 
@@ -1107,7 +1125,7 @@ html[data-theme="dark"] .punch-logo.pending .pl-tx{color:#fbbf24}
     <div id="receiptPreviewContainer" style="max-height:65vh;overflow-y:auto;padding:4px"></div>
     <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:12px">
       <button type="button" class="l sm" onclick="closeReceiptModal()">إغلاق</button>
-      <button type="button" class="g sm" onclick="window.print()">🖨 طباعة الآن</button>
+      <button type="button" class="g sm" onclick="printNow()">🖨 طباعة الآن</button>
     </div>
   </div>
 </div>
@@ -1199,6 +1217,7 @@ html[data-theme="dark"] .punch-logo.pending .pl-tx{color:#fbbf24}
 <div class="wrap" id="mainWrap">
   <!-- ADMIN PANEL -->
   <div id="adminPanel">
+    <div id="adminClock"></div>
     <div class="tabs" id="tabsBar">
       <button type="button" class="p" id="t-live" onclick="tab('live')">الجولة والمتابعة</button>
       <button type="button" class="l" id="t-cust" onclick="tab('cust')">بيانات العملاء</button>
@@ -1819,6 +1838,74 @@ html[data-theme="dark"] .punch-logo.pending .pl-tx{color:#fbbf24}
           </div>
         </div>
 
+        <div style="margin:10px 0;padding:10px;border:1px solid var(--line);border-radius:10px;background:var(--bg)">
+          <div style="font-weight:700;margin-bottom:6px">🖨 إعدادات الطباعة (خاصة بهذا الجهاز)</div>
+          <div class="row">
+            <div>
+              <label>الطابعة (طباعة مباشرة)</label>
+              <select id="pcPrinter" onchange="savePrintCfgFromUi();drawPrinterList()">
+                <option value="">بدون — افتح نافذة الطباعة</option>
+              </select>
+            </div>
+            <div>
+              <label>مقاس ورق الطابعة</label>
+              <select id="pcPaper" onchange="savePrintCfgFromUi()">
+                <option value="">الافتراضي للطابعة</option>
+              </select>
+            </div>
+          </div>
+          <div id="pcPrinterStatus" style="font-size:12px;color:var(--muted);margin-bottom:6px"></div>
+          <div class="row">
+            <div>
+              <label>مقاس صفحة الطباعة</label>
+              <select id="pcPageMode" onchange="savePrintCfgFromUi()">
+                <option value="auto">حسب إعدادات الطابعة (موصى به)</option>
+                <option value="custom">مقاس مخصص (مم)</option>
+              </select>
+            </div>
+            <div>
+              <label>العرض (مم)</label>
+              <input id="pcW" type="number" min="30" max="300" step="1" onchange="savePrintCfgFromUi()">
+            </div>
+            <div>
+              <label>الارتفاع (مم)</label>
+              <input id="pcH" type="number" min="30" max="1500" step="1" onchange="savePrintCfgFromUi()">
+            </div>
+          </div>
+          <div class="row">
+            <div>
+              <label>الهوامش (مم)</label>
+              <input id="pcMargin" type="number" min="0" max="20" step="0.5" onchange="savePrintCfgFromUi()">
+            </div>
+            <div>
+              <label>حجم الخط (%)</label>
+              <input id="pcScale" type="number" min="50" max="200" step="5" onchange="savePrintCfgFromUi()">
+            </div>
+            <div>
+              <label>عدد النسخ</label>
+              <input id="pcCopies" type="number" min="1" max="10" step="1" onchange="savePrintCfgFromUi()">
+            </div>
+            <div>
+              <label>الاتجاه</label>
+              <select id="pcOrient" onchange="savePrintCfgFromUi()">
+                <option value="portrait">طولي</option>
+                <option value="landscape">عرضي</option>
+              </select>
+            </div>
+          </div>
+          <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px">
+            <button type="button" class="b sm" onclick="testPrintReceipt()">🖨 طباعة تجريبية</button>
+            <button type="button" class="l sm" onclick="loadPrinters()">🔄 تحديث قائمة الطابعات</button>
+            <button type="button" class="l sm" onclick="downloadPrintHelper()">⬇ برنامج الطباعة المباشرة (Windows)</button>
+          </div>
+          <div style="font-size:12px;color:var(--muted);margin-top:8px;line-height:1.7">
+            <b>للطباعة السريعة بدون قائمة الطابعات (مرة واحدة على كل جهاز):</b><br>
+            ١) حمّل «برنامج الطباعة المباشرة» وافتحه، واترك نافذته السوداء مفتوحة (يمكن تصغيرها).<br>
+            ٢) اضغط «تحديث قائمة الطابعات» واختر الطابعة والمقاس (ولو سألك المتصفح عن الوصول للجهاز اضغط «سماح»).<br>
+            ٣) ليشتغل تلقائياً مع ويندوز: اضغط <code>Win+R</code> واكتب <code>shell:startup</code> وانسخ الملف هناك.
+          </div>
+        </div>
+
         <div class="row">
           <div>
             <label>خط عرض المؤسسة (Lat)</label>
@@ -2228,12 +2315,12 @@ function escH(v){
   return String(v ?? "").replace(/[&<>"']/g, ch => ({ "&":"&amp;", "<":"&lt;", ">":"&gt;", '"':"&quot;", "'":"&#39;" }[ch]));
 }
 function localTodayISO(){
-  const d = new Date();
+  const d = new Date(Date.now());
   const p = n => String(n).padStart(2, "0");
   return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`;
 }
 let todayISO = localTodayISO();
-const prevMonthDate = new Date();
+const prevMonthDate = new Date(Date.now());
 prevMonthDate.setMonth(prevMonthDate.getMonth() - 1);
 const prevMonthISO = prevMonthDate.toISOString().slice(0,10);
 
@@ -2980,6 +3067,15 @@ function courierPresence(c){
   const explicitOff = !!c && c.online === false;
   return { online: !!last && !explicitOff && (Date.now() - last) < PRESENCE_MS, last };
 }
+/* حالة الموقع: مفتوح (مواقع حديثة) أم مغلق (الطيار متصل لكن لا تصل مواقع، أو أبلغ حارس الموقع بالقفل) */
+function courierGpsState(c){
+  const pr = courierPresence(c);
+  if(!pr.online) return "na";
+  const a = c.gpsAlert;
+  if(a && a.type === "off" && Date.now() - Number(a.at || 0) < 7 * 60 * 1000) return "off";
+  const age = c.gps && c.gps.updatedAt ? Date.now() - c.gps.updatedAt : Infinity;
+  return age > 45000 ? "off" : "on";
+}
 function presenceAgoText(last){
   if(!last) return "لم يظهر بعد";
   const sec = Math.max(0, Math.round((Date.now() - last) / 1000));
@@ -3009,14 +3105,18 @@ async function sendHeartbeat(){
   if(!c) return;
   hbBusy = true;
   c.lastSeenAt = Date.now(); c.online = true;
-  try{ await patchCourierRemote(cid, { lastSeenAt: c.lastSeenAt, online: true }); }finally{ hbBusy = false; }
+  const fields = { lastSeenAt: c.lastSeenAt, online: true };
+  if(c.gpsAlert) fields.gpsAlert = c.gpsAlert;      // إعادة إرسال آخر حالة موقع (مغلق/عاد/خروج تلقائي) مع كل نبضة
+  try{ await patchCourierRemote(cid, fields); }finally{ hbBusy = false; }
 }
 setInterval(sendHeartbeat, 5000);
 function markCourierOffline(cid){
   const c = courierObj(cid);
   if(!c) return;
   c.online = false; c.lastSeenAt = 0;
-  patchCourierRemote(cid, { lastSeenAt: 0, online: false });
+  const f = { lastSeenAt: 0, online: false };
+  if(c.gpsAlert) f.gpsAlert = c.gpsAlert;
+  patchCourierRemote(cid, f);
 }
 setInterval(() => {
   const gv = document.getElementById("v-gps");
@@ -5375,7 +5475,7 @@ function buildOrderReceiptHtml(orderId){
   const o = S.ords.find(x => x.id === orderId);
   if(!o) return "";
   const paperClass = S.paperSize === "58mm" ? "w-58mm" : "w-80mm";
-  const nowStr = new Date().toLocaleString("ar-EG", { dateStyle:"short", timeStyle:"short" });
+  const nowStr = new Date(Date.now()).toLocaleString("ar-EG", { dateStyle:"short", timeStyle:"short" });
   const cuMatch = findCustomerByCode(o.custCode);
   const tierText = cuMatch
     ? (cuMatch.tier === "B" ? "B (نقدي / محول)" : "A (مسموح آجل)")
@@ -5409,6 +5509,306 @@ function buildOrderReceiptHtml(orderId){
   `;
 }
 
+/* ===== إعدادات الطباعة (محلية على كل جهاز) ===== */
+const PRINT_DEFAULTS = { pageMode: "auto", w: 80, h: 200, margin: 2, scale: 100, copies: 1, orient: "portrait", printer: "", paper: "" };
+function getPrintCfg(){
+  let c = {};
+  try{ c = JSON.parse(localStorage.getItem("ph_print_cfg") || "{}") || {}; }catch(_){}
+  const n = (v, d, lo, hi) => { v = Number(v); return isFinite(v) ? Math.min(hi, Math.max(lo, v)) : d; };
+  return {
+    pageMode: c.pageMode === "custom" ? "custom" : "auto",
+    w: n(c.w, PRINT_DEFAULTS.w, 30, 300), h: n(c.h, PRINT_DEFAULTS.h, 30, 1500),
+    margin: n(c.margin, PRINT_DEFAULTS.margin, 0, 20), scale: n(c.scale, PRINT_DEFAULTS.scale, 50, 200),
+    copies: Math.round(n(c.copies, PRINT_DEFAULTS.copies, 1, 10)), orient: c.orient === "landscape" ? "landscape" : "portrait",
+    printer: String(c.printer || ""), paper: String(c.paper || "")
+  };
+}
+function applyPrintStyle(){
+  const c = getPrintCfg();
+  const size = c.pageMode === "custom"
+    ? (c.orient === "landscape" ? `size: ${c.h}mm ${c.w}mm;` : `size: ${c.w}mm ${c.h}mm;`)
+    : (c.orient === "landscape" ? "size: landscape;" : "");
+  const el = document.getElementById("dynPrintStyle");
+  if(el) el.textContent = `@page{ ${size} margin: ${c.margin}mm; } @media print{ #thermalReceiptArea .receipt-sheet{ zoom: ${c.scale / 100}; } }`;
+}
+function drawPrintSettings(){
+  const c = getPrintCfg();
+  const set = (id, v) => { const e = document.getElementById(id); if(e) e.value = v; };
+  set("pcPageMode", c.pageMode); set("pcW", c.w); set("pcH", c.h); set("pcMargin", c.margin);
+  set("pcScale", c.scale); set("pcCopies", c.copies); set("pcOrient", c.orient);
+  drawPrinterList();
+  if(!printersTried && localStorage.getItem("ph_print_token")) loadPrinters();
+  const custom = c.pageMode === "custom";
+  ["pcW", "pcH"].forEach(id => { const e = document.getElementById(id); if(e) e.disabled = !custom; });
+}
+function savePrintCfgFromUi(){
+  const g = id => (document.getElementById(id) || {}).value;
+  const cfg = { pageMode: g("pcPageMode"), w: g("pcW"), h: g("pcH"), margin: g("pcMargin"), scale: g("pcScale"), copies: g("pcCopies"), orient: g("pcOrient"), printer: g("pcPrinter"), paper: g("pcPaper") };
+  try{ localStorage.setItem("ph_print_cfg", JSON.stringify(cfg)); }catch(_){}
+  drawPrintSettings();
+  applyPrintStyle();
+}
+let printBusy = false;
+function printNow(){
+  if(printBusy) return;
+  const area = document.getElementById("thermalReceiptArea");
+  if(!area || !area.innerHTML.trim()) return;
+  printBusy = true;
+  const c = getPrintCfg();
+  if(c.printer){
+    const html = area.innerHTML;
+    directPrint(html, c).then(() => { printBusy = false; }).catch(e => {
+      printBusy = false;
+      if(confirm("تعذرت الطباعة المباشرة: " + e.message + "\nتأكد أن برنامج الطباعة المباشرة مفتوح.\n\nهل تريد الطباعة من نافذة الطباعة العادية؟")) browserPrint(area, c);
+    });
+    return;
+  }
+  browserPrint(area, c);
+}
+function browserPrint(area, c){
+  printBusy = true;
+  const base = area.innerHTML;
+  if(c.copies > 1) area.innerHTML = Array(c.copies).fill(base).join('<div class="r-pagebreak"></div>');
+  applyPrintStyle();
+  const restore = () => { area.innerHTML = base; printBusy = false; window.removeEventListener("afterprint", restore); };
+  window.addEventListener("afterprint", restore);
+  setTimeout(restore, 60000);   // احتياط إن لم يصل الحدث
+  try{ window.print(); }catch(_){ restore(); }
+}
+function testPrintReceipt(){
+  const area = document.getElementById("thermalReceiptArea");
+  const paperClass = S.paperSize === "58mm" ? "w-58mm" : "w-80mm";
+  area.innerHTML = `<div class="receipt-sheet ${paperClass}"><div class="r-center"><div class="r-title">${escH(phN())}</div><div class="r-sub">طباعة تجريبية</div></div><div class="r-hr"></div><div class="r-meta"><div><b>الوقت:</b> ${new Date(Date.now()).toLocaleString("ar-EG")}</div><div>إذا ظهر هذا الريسيت كاملاً وبمقاس صحيح فالإعدادات سليمة.</div></div><div class="r-hr"></div><div class="r-center r-sub">شكراً</div></div>`;
+  printNow();
+}
+/* ===== الطباعة المباشرة عبر برنامج محلي على الجهاز ===== */
+const PRINT_HELPER = "http://localhost:17890";
+let printerList = [], printersTried = false;
+function printToken(){
+  let t = localStorage.getItem("ph_print_token");
+  if(!t){
+    t = Array.from(crypto.getRandomValues(new Uint8Array(16)), b => b.toString(16).padStart(2, "0")).join("");
+    localStorage.setItem("ph_print_token", t);
+  }
+  return t;
+}
+async function helperCall(path, body){
+  const ctl = new AbortController();
+  const timer = setTimeout(() => ctl.abort(), 15000);
+  try{
+    const r = await fetch(PRINT_HELPER + path + "?t=" + printToken(), body ? { method: "POST", body: JSON.stringify(body), signal: ctl.signal } : { signal: ctl.signal });
+    const j = await r.json();
+    if(!r.ok) throw new Error(j.error || ("HTTP " + r.status));
+    return j;
+  }catch(e){
+    if(e.name === "AbortError" || e.name === "TypeError") throw new Error("برنامج الطباعة لا يرد");
+    throw e;
+  }finally{ clearTimeout(timer); }
+}
+async function loadPrinters(){
+  printersTried = true;
+  const st = document.getElementById("pcPrinterStatus");
+  if(st) st.textContent = "جاري البحث عن الطابعات…";
+  try{
+    printerList = (await helperCall("/printers")).printers || [];
+    if(st) st.textContent = "✅ متصل — عدد الطابعات: " + printerList.length;
+  }catch(e){
+    printerList = [];
+    if(st) st.textContent = "⚠ " + e.message + " — حمّل برنامج الطباعة المباشرة وافتحه ثم اضغط تحديث.";
+  }
+  drawPrinterList();
+}
+function drawPrinterList(){
+  const sel = document.getElementById("pcPrinter"), pap = document.getElementById("pcPaper");
+  if(!sel || !pap) return;
+  const c = getPrintCfg();
+  const fill = (el, first, items, value) => {
+    el.innerHTML = "";
+    el.add(new Option(first, ""));
+    items.forEach(i => el.add(new Option(i[1], i[0])));
+    if(value && !items.some(i => i[0] === value)) el.add(new Option(value, value));
+    el.value = value;
+  };
+  fill(sel, "بدون — افتح نافذة الطباعة", printerList.map(p => [p.name, p.name + (p.isDefault ? " (الافتراضية)" : "")]), c.printer);
+  const cur = printerList.find(p => p.name === c.printer);
+  fill(pap, "الافتراضي للطابعة", cur ? [].concat(cur.papers || []).map(x => [x.name, `${x.name} — ${x.w}×${x.h} مم`]) : [], c.paper);
+}
+async function receiptToPng(html, scalePct){
+  const is58 = /w-58mm/.test(html);
+  const width = Math.round((is58 ? 220 : 302) * 100 / scalePct);
+  let css = "";
+  for(const sh of document.styleSheets){
+    let rules; try{ rules = sh.cssRules; }catch(_){ continue; }
+    for(const r of rules) if(r.selectorText && /\.receipt-sheet|\.r-/.test(r.selectorText)) css += r.cssText + "\n";
+  }
+  css += `.receipt-sheet{width:${width}px !important;max-width:none !important;margin:0 !important;border:0 !important;box-shadow:none !important;background:#fff !important;color:#000 !important;box-sizing:border-box;direction:rtl}.receipt-sheet *{color:#000 !important}.r-pagebreak{display:none}`;
+  const box = document.createElement("div");
+  box.style.cssText = `position:fixed;left:-10000px;top:0;width:${width}px;direction:rtl;line-height:1.4`;
+  box.innerHTML = `<style>${css}</style>${html}`;
+  document.body.appendChild(box);
+  const height = Math.ceil(box.getBoundingClientRect().height) + 4;
+  const xml = new XMLSerializer().serializeToString(box.querySelector(".receipt-sheet"));
+  box.remove();
+  const k = 3;
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${width * k}" height="${height * k}" viewBox="0 0 ${width} ${height}"><foreignObject width="${width}" height="${height}"><div xmlns="http://www.w3.org/1999/xhtml" dir="rtl" style="line-height:1.4;background:#fff"><style>${css}</style>${xml}</div></foreignObject></svg>`;
+  const img = new Image();
+  img.src = "data:image/svg+xml;charset=utf-8," + encodeURIComponent(svg);
+  await img.decode();
+  const cv = document.createElement("canvas");
+  cv.width = width * k; cv.height = height * k;
+  const x = cv.getContext("2d");
+  x.fillStyle = "#fff"; x.fillRect(0, 0, cv.width, cv.height);
+  x.drawImage(img, 0, 0);
+  const d = x.getImageData(0, 0, cv.width, cv.height), px = d.data;
+  for(let i = 0; i < px.length; i += 4){
+    const v = (px[i] * 299 + px[i+1] * 587 + px[i+2] * 114) / 1000 < 190 ? 0 : 255;
+    px[i] = px[i+1] = px[i+2] = v;
+  }
+  x.putImageData(d, 0, 0);
+  return { png: cv.toDataURL("image/png").split(",")[1], widthMm: is58 ? 58 : 80 };
+}
+async function directPrint(html, c){
+  const img = await receiptToPng(html, c.scale);
+  await helperCall("/print", {
+    printer: c.printer, paper: c.paper, copies: c.copies, landscape: c.orient === "landscape", margin: c.margin,
+    custom: c.pageMode === "custom", w: c.w, h: c.h, widthMm: img.widthMm, png: img.png
+  });
+}
+function downloadPrintHelper(){
+  const ps = String.raw`<# :
+@echo off
+set "SELF=%~f0"
+powershell -NoProfile -ExecutionPolicy Bypass -Command "iex ([IO.File]::ReadAllText($env:SELF))"
+pause
+exit /b
+#>
+$token = '__TOKEN__'
+Add-Type -AssemblyName System.Drawing
+Add-Type -AssemblyName System.Web.Extensions
+$json = New-Object System.Web.Script.Serialization.JavaScriptSerializer
+$json.MaxJsonLength = [int]::MaxValue
+
+# PowerShell 2.0 (Windows 7) has no ConvertTo-Json / ConvertFrom-Json
+function To-Json($v) {
+  if ($v -eq $null) { return 'null' }
+  if ($v -is [bool]) { if ($v) { return 'true' } else { return 'false' } }
+  if ($v -is [string]) { return $json.Serialize([string]$v) }
+  if ($v -is [System.Collections.IDictionary]) {
+    $parts = @(foreach ($k in $v.Keys) { $json.Serialize([string]$k) + ':' + (To-Json $v[$k]) })
+    return '{' + ($parts -join ',') + '}'
+  }
+  if ($v -is [System.Collections.IEnumerable]) {
+    $parts = @(foreach ($i in $v) { To-Json $i })
+    return '[' + ($parts -join ',') + ']'
+  }
+  return ([double]$v).ToString([Globalization.CultureInfo]::InvariantCulture)
+}
+$listener = New-Object System.Net.HttpListener
+$listener.Prefixes.Add('http://localhost:17890/')
+try { $listener.Start() } catch { Write-Host 'The print helper is already running, or port 17890 is busy.'; return }
+Write-Host 'Print helper is running. Keep this window open (you can minimize it).'
+
+function Get-Printers {
+  $def = (New-Object System.Drawing.Printing.PrinterSettings).PrinterName
+  $list = @()
+  foreach ($name in [System.Drawing.Printing.PrinterSettings]::InstalledPrinters) {
+    $papers = @()
+    try {
+      $s = New-Object System.Drawing.Printing.PrinterSettings
+      $s.PrinterName = $name
+      foreach ($p in $s.PaperSizes) { $papers += @{ name = $p.PaperName; w = [math]::Round($p.Width * 0.254); h = [math]::Round($p.Height * 0.254) } }
+    } catch {}
+    $list += @{ name = $name; isDefault = ($name -eq $def); papers = @($papers) }
+  }
+  return ,$list
+}
+
+function Print-Receipt($job) {
+  $ms = New-Object System.IO.MemoryStream(,[Convert]::FromBase64String($job.png))
+  $script:img = [System.Drawing.Image]::FromStream($ms)
+  $script:job = $job
+  $doc = New-Object System.Drawing.Printing.PrintDocument
+  $doc.PrinterSettings.PrinterName = $job.printer
+  if (-not $doc.PrinterSettings.IsValid) { throw ('Printer not found: ' + $job.printer) }
+  $doc.PrintController = New-Object System.Drawing.Printing.StandardPrintController
+  if ($job.custom) {
+    $doc.DefaultPageSettings.PaperSize = New-Object System.Drawing.Printing.PaperSize('Custom', [int]($job.w / 0.254), [int]($job.h / 0.254))
+  } elseif ($job.paper) {
+    foreach ($p in $doc.PrinterSettings.PaperSizes) { if ($p.PaperName -eq $job.paper) { $doc.DefaultPageSettings.PaperSize = $p; break } }
+  }
+  $doc.DefaultPageSettings.Landscape = [bool]$job.landscape
+  $doc.add_PrintPage({
+    param($sender, $e)
+    $area = $e.PageSettings.PrintableArea
+    $pw = $area.Width; $ph = $area.Height
+    if ($e.PageSettings.Landscape) { $pw = $area.Height; $ph = $area.Width }
+    $m = [single]($script:job.margin / 0.254)
+    $w = [single]([math]::Min($script:job.widthMm / 0.254, $pw) - 2 * $m)
+    $ratio = $w / $script:img.Width
+    $avail = [single]($ph - 2 * $m)
+    $sliceH = [single]([math]::Min($script:img.Height - $script:offset, $avail / $ratio))
+    $x = [single]([math]::Max(0, ($pw - $w) / 2))
+    $dest = New-Object System.Drawing.RectangleF($x, $m, $w, ($sliceH * $ratio))
+    $src = New-Object System.Drawing.RectangleF(0, $script:offset, $script:img.Width, $sliceH)
+    $e.Graphics.DrawImage($script:img, $dest, $src, [System.Drawing.GraphicsUnit]::Pixel)
+    $script:offset += $sliceH
+    $e.HasMorePages = ($script:offset -lt ($script:img.Height - 1))
+  })
+  for ($i = 0; $i -lt [int]$job.copies; $i++) { $script:offset = [single]0; $doc.Print() }
+  $script:img.Dispose(); $ms.Dispose()
+}
+
+while ($listener.IsListening) {
+  $ctx = $listener.GetContext()
+  $req = $ctx.Request; $res = $ctx.Response
+  try {
+    $res.Headers.Add('Access-Control-Allow-Origin', '*')
+    $res.Headers.Add('Access-Control-Allow-Private-Network', 'true')
+    $out = @{ ok = $true }
+    if ($req.HttpMethod -ne 'OPTIONS') {
+      try {
+        if ($req.QueryString['t'] -ne $token) { $res.StatusCode = 403; throw 'Download the print helper again from the settings page.' }
+        if ($req.Url.AbsolutePath -eq '/printers') { $out = @{ printers = (Get-Printers) } }
+        elseif ($req.Url.AbsolutePath -eq '/print') {
+          $body = (New-Object System.IO.StreamReader($req.InputStream, [Text.Encoding]::UTF8)).ReadToEnd()
+          $data = $json.DeserializeObject($body)
+          $job = @{}
+          foreach ($k in $data.Keys) { $job[$k] = $data[$k] }
+          Print-Receipt $job
+          Write-Host ('Printed ' + (Get-Date -Format T))
+        } else { $res.StatusCode = 404 }
+      } catch {
+        if ($res.StatusCode -eq 200) { $res.StatusCode = 500 }
+        $out = @{ error = "$_" }
+        Write-Host $_
+      }
+    }
+    $bytes = [Text.Encoding]::UTF8.GetBytes((To-Json $out))
+    $res.ContentType = 'application/json; charset=utf-8'
+    $res.OutputStream.Write($bytes, 0, $bytes.Length)
+    $res.Close()
+  } catch { Write-Host $_ }
+}
+`;
+  const blob = new Blob([ps.replace("__TOKEN__", printToken()).replace(/\n/g, "\r\n")], { type: "application/octet-stream" });
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob);
+  a.download = "طباعة-مباشرة.bat";
+  document.body.appendChild(a); a.click();
+  setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1000);
+}
+applyPrintStyle();
+
+function drawAdminClock(){
+  const e = document.getElementById("adminClock");
+  if(!e) return;
+  const d = new Date(Date.now());
+  e.textContent = "🕒 " + d.toLocaleTimeString("ar-EG", { hour:"2-digit", minute:"2-digit", second:"2-digit" }) +
+    "  —  " + d.toLocaleDateString("ar-EG", { weekday:"long", day:"numeric", month:"long", year:"numeric" });
+}
+drawAdminClock();
+setInterval(drawAdminClock, 1000);
+
 function printSingleOrderReceipt(orderId){
   const html = buildOrderReceiptHtml(orderId);
   if(!html) return;
@@ -5423,7 +5823,7 @@ function buildReceiptHtml(courierId){
   const courierOrds = S.ords.filter(o => o.courierId === courierId);
   const totalAmt = courierOrds.reduce((sum, o) => sum + Number(o.amt || 0), 0);
   const paperClass = S.paperSize === "58mm" ? "w-58mm" : "w-80mm";
-  const nowStr = new Date().toLocaleString("ar-EG", { dateStyle:"short", timeStyle:"short" });
+  const nowStr = new Date(Date.now()).toLocaleString("ar-EG", { dateStyle:"short", timeStyle:"short" });
 
   const stopsHtml = courierOrds.length
     ? courierOrds.map((o, idx) => `
@@ -5904,9 +6304,17 @@ function gpsAbsenceText(){
   if(bgDiag.absFixes < 0) return "";
   return " — آخر غياب عن الشاشة (" + bgDiag.absMin + " د): وصل " + bgDiag.absFixes + " موقع";
 }
+function gpsGuardText(){
+  const c = S.loggedInCourierId && courierObj(S.loggedInCourierId);
+  if(!c) return "";
+  const last = Number((c.gps && c.gps.updatedAt) || 0);
+  const age = last ? Math.max(0, Math.round((Date.now() - last) / 1000)) : null;
+  return " — 🛡 إلزام الموقع: " + (c.perms && c.perms.gpsGuard ? "مفعّل" : "غير مفعّل (تفعّله الإدارة من بيانات الطيار)")
+    + (age !== null ? " — آخر موقع منذ " + (age < 90 ? age + " ث" : Math.round(age / 60) + " د") : "");
+}
 function gpsModeText(){
   const m = gpsModeText0();
-  return { cls: m.cls, t: m.t + gpsUploadText() + gpsAbsenceText() };
+  return { cls: m.cls, t: m.t + gpsUploadText() + gpsAbsenceText() + gpsGuardText() };
 }
 function gpsModeText0(){
   if(!isNativeShell()) return { cls: "info", t: "ℹ التتبع عبر المتصفح: يتوقف عند إغلاق الشاشة أو مغادرة الصفحة. للتتبع في الخلفية استخدم تطبيق الأندرويد." };
@@ -6145,6 +6553,7 @@ function handleGeoSuccess(courierId, pos){
   if(S.loggedInCourierId !== courierId){ stopGpsWatchForCourier(courierId); return; }
   const c = courierObj(courierId);
   if(!c) return;
+  if(window.gpsOffMem && window.gpsOffMem.cid === courierId){ try{ gpsGuardOk(courierId); }catch(_){} }
   updateTripFromPosition(c, pos);
   c.gps = {
     lat: Number(pos.coords.latitude.toFixed(6)),
@@ -6281,7 +6690,7 @@ function drawGpsChips(){
   if(!box) return;
   const list = S.couriers.filter(c => c.gps && typeof c.gps.lat === "number");
   box.innerHTML = `<button type="button" class="sm ${gpsFollowId ? "l" : "b on"}" onclick="gpsFollowCourier(null)">🗺 الكل</button>` +
-    list.map(c => `<button type="button" class="sm ${gpsFollowId === c.id ? "b on" : "l"}" onclick="gpsFollowCourier('${c.id}')">${courierPresence(c).online ? "🟢" : "⚪"} ${escH(c.name)}</button>`).join("") +
+    list.map(c => `<button type="button" class="sm ${gpsFollowId === c.id ? "b on" : "l"}" onclick="gpsFollowCourier('${c.id}')">${courierPresence(c).online ? "🟢" : "⚪"}${courierGpsState(c) === "on" ? "📍" : (courierGpsState(c) === "off" ? "📵" : "")} ${escH(c.name)}</button>`).join("") +
     `<button type="button" class="sm ${gpsShowCust ? "b on" : "l"}" style="margin-inline-start:auto" onclick="toggleGpsCustomers()">👥 العملاء (${(S.customers || []).filter(custHasLoc).length})</button>`;
 }
 
@@ -6311,15 +6720,17 @@ function updateGpsLiveMap(){
   live.forEach(c => {
     const ll = [c.gps.lat, c.gps.lng];
     const stale = !courierPresence(c).online;
-    const html = motoPin(c.name + (stale ? " (غير متاح)" : ""), stale);
+    const gsMk = courierGpsState(c);
+    const html = motoPin(c.name + (stale ? " (غير متاح)" : (gsMk === "off" ? " (الموقع مغلق)" : "")), stale || gsMk === "off");
     let mk = gpsMarkers[c.id];
     if(!mk){
       mk = L.marker(ll, { icon: L.divIcon({ className: "gps-mv", html, iconSize: [0, 0] }), zIndexOffset: 500 }).addTo(m);
-      mk._stale = stale;
+      mk._stale = stale + "|" + gsMk;
       gpsMarkers[c.id] = mk;
     } else {
       mk.setLatLng(ll);
-      if(mk._stale !== stale){ mk._stale = stale; mk.setIcon(L.divIcon({ className: "gps-mv", html, iconSize: [0, 0] })); }
+      const mkKey = stale + "|" + gsMk;
+      if(mk._stale !== mkKey){ mk._stale = mkKey; mk.setIcon(L.divIcon({ className: "gps-mv", html, iconSize: [0, 0] })); }
     }
     const el = mk.getElement && mk.getElement();
     if(el && !el.classList.contains("gps-mv")) el.classList.add("gps-mv");
@@ -6370,8 +6781,12 @@ function drawGpsTab(){
           <td>${(() => {
             const pr = courierPresence(c);
             if(c.perms?.gpsGuard && c.gpsAlert && c.gpsAlert.type !== "ok") return `<span class="tag-wait">🚫 ${c.gpsAlert.type === "logout" ? "خرج تلقائياً (قفل الموقع)" : "قفل الموقع"}</span>`;
-      if(pr.online) return `<span class="tag-done">🟢 متاح</span>`;
-            return `<span class="tag-wait">⚪ غير متاح</span><div style="font-size:11px;color:var(--muted)">آخر ظهور: ${escH(presenceAgoText(pr.last))}</div>`;
+      const gs = courierGpsState(c);
+            const gsHtml = gs === "on" ? `<div style="font-size:11.5px;color:#047857;font-weight:700">📍 الموقع مفتوح</div>`
+              : (gs === "off" ? `<div style="font-size:11.5px;color:#b91c1c;font-weight:700">📵 الموقع مغلق</div>` : "");
+            const guardHtml = `<div style="font-size:10.5px;color:var(--muted)">🛡 إلزام الموقع: ${c.perms?.gpsGuard ? "مفعّل" : "معطّل"}</div>`;
+            if(pr.online) return `<span class="tag-done">🟢 متاح</span>${gsHtml}${guardHtml}`;
+            return `<span class="tag-wait">⚪ غير متاح</span><div style="font-size:11px;color:var(--muted)">آخر ظهور: ${escH(presenceAgoText(pr.last))}</div>${guardHtml}`;
           })()}</td>
           <td>${hasGps ? `${c.gps.lat}, ${c.gps.lng}` : "-"}</td>
           <td>${hasGps ? formatTime(c.gps.updatedAt) : "-"}</td>
@@ -6482,6 +6897,7 @@ function syncHeader(){
   document.getElementById("sPhLng").value = S.phLng ?? "";
   document.getElementById("sPhRadius").value = S.phRadiusMeters || 150;
   document.getElementById("sPaperSize").value = S.paperSize || "80mm";
+  drawPrintSettings();
   document.getElementById("sWaTpl").value = S.waTpl || DEFAULT_WA_TPL;
 
   TAB_DEFS.forEach(t => {
@@ -6841,7 +7257,7 @@ function clearCourierForm(){
   document.getElementById("permCash").checked = true;
   document.getElementById("permCreditTr").checked = true;
   document.getElementById("permEditAmt").checked = true;
-  document.getElementById("permGpsGuard").checked = false;
+  document.getElementById("permGpsGuard").checked = true;
 }
 
 function startEditCourier(id){
@@ -9442,7 +9858,13 @@ function gpsOffSet(v){ window.gpsOffMem = v; try{ localStorage.setItem(GPS_KEY, 
 function sendGpsAlert(cid, type){
   const c = courierObj(cid); if(!c) return;
   c.gpsAlert = { type, at: Date.now() };
-  patchCourierRemote(cid, { gpsAlert: c.gpsAlert });
+  const alertObj = c.gpsAlert;
+  let tries = 0;
+  const send = async () => {
+    const ok = await patchCourierRemote(cid, { gpsAlert: alertObj });
+    if(!ok && ++tries < 6 && c.gpsAlert === alertObj) setTimeout(send, 2500);
+  };
+  send();
 }
 function gpsBanner(text){
   let b = document.getElementById("gpsGuardBanner");
@@ -9460,22 +9882,37 @@ function gpsGuardOk(cid){
   if((o && o.cid === cid) || (a && a.type !== "ok")){ gpsOffSet(null); sendGpsAlert(cid, "ok"); }
   gpsBanner("");
 }
+let gpsGuardCid = "", gpsLoginAt = 0;
 function gpsGuardTick(){
   const cid = S.loggedInCourierId, c = cid && courierObj(cid);
-  if(S.activeViewRole !== "courier" || !c || !c.perms?.gpsGuard || !navigator.geolocation){ gpsBanner(""); return; }
+  if(S.activeViewRole !== "courier" || !c || !c.perms?.gpsGuard || !navigator.geolocation){ gpsBanner(""); gpsGuardCid = ""; return; }
   const now = Date.now();
+  if(gpsGuardCid !== cid){ gpsGuardCid = cid; gpsLoginAt = now; }
+  const lastFix = Number((c.gps && c.gps.updatedAt) || 0);
   let o = gpsOffGet();
-  if(now - gpsProbeAt > 10000){
-    gpsProbeAt = now;
-    navigator.geolocation.getCurrentPosition(
-      () => gpsGuardOk(cid),
-      err => {
-        if(!err || err.code === 3 || S.loggedInCourierId !== cid) return; // المهلة وحدها لا تعني قفل الموقع
-        const cur = gpsOffGet();
-        if(!cur || cur.cid !== cid){ gpsOffSet({ cid, at: Date.now() }); sendGpsAlert(cid, "off"); playNotifySound("chat"); }
-      },
-      { enableHighAccuracy: true, maximumAge: 0, timeout: 9000 });
+
+  if(lastFix && now - lastFix < 15000){
+    // وصلت مواقع حديثة: الموقع مفتوح، ونلغي أي تحذير سابق
+    if((o && o.cid === cid) || (c.gpsAlert && c.gpsAlert.type !== "ok")) gpsGuardOk(cid); else gpsBanner("");
+    o = null;
+  } else {
+    // لا مواقع حديثة: نفحص مباشرةً (قد يكون الإذن مرفوضاً أو الخدمة مقفولة)
+    if(now - gpsProbeAt > 10000){
+      gpsProbeAt = now;
+      navigator.geolocation.getCurrentPosition(
+        () => gpsGuardOk(cid),
+        err => {
+          if(!err || err.code === 3 || S.loggedInCourierId !== cid) return; // المهلة وحدها لا تعني قفل الموقع
+          gpsGuardTrip(cid);
+        },
+        { enableHighAccuracy: true, maximumAge: 0, timeout: 9000 });
+    }
+    // غياب المواقع لفترة طويلة مع بقاء التطبيق يعمل = الموقع مقفول أو معطَّل
+    const limit = document.visibilityState === "hidden" ? 90000 : 40000;
+    o = gpsOffGet();
+    if((!o || o.cid !== cid) && now - Math.max(lastFix, gpsLoginAt) > limit) gpsGuardTrip(cid);
   }
+
   o = gpsOffGet();
   if(!o || o.cid !== cid){ gpsBanner(""); return; }
   const left = Math.ceil((o.at + GPS_GRACE_MS - now) / 1000);
@@ -9487,6 +9924,14 @@ function gpsGuardTick(){
     return;
   }
   gpsBanner("⚠ الموقع مغلق! افتح الـ GPS خلال " + Math.floor(left / 60) + ":" + String(left % 60).padStart(2, "0") + " وإلا سيتم تسجيل خروجك تلقائياً");
+}
+function gpsGuardTrip(cid){
+  const cur = gpsOffGet();
+  if(cur && cur.cid === cid) return;
+  gpsOffSet({ cid, at: Date.now() });
+  sendGpsAlert(cid, "off");
+  try{ playNotifySound("chat"); }catch(_){}
+  try{ if(navigator.vibrate) navigator.vibrate([300, 150, 300, 150, 300]); }catch(_){}
 }
 const gpsSeen = new Set();
 function checkGpsAlerts(){
