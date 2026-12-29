@@ -19,7 +19,6 @@
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.js"></script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Noto+Color+Emoji&display=swap" rel="stylesheet">
 <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 <title>المؤسسة — نظام إدارة الديلفري</title>
 <style>
@@ -208,6 +207,8 @@ tr.return-row.late-row{background:#fef2f2}
 .cust-pin .b span{transform:rotate(45deg);color:#fff;font:700 13px/1 sans-serif}
 .cust-pin.done .b{background:#16a34a}
 .cust-pin .nm{margin-top:2px;background:#fff;color:#0f172a;font:700 10.5px/1.2 sans-serif;padding:1px 5px;border-radius:7px;box-shadow:0 1px 3px rgba(0,0,0,.3);white-space:nowrap;max-width:110px;overflow:hidden;text-overflow:ellipsis}
+.call-btn{display:inline-flex;align-items:center;gap:4px;margin:0 6px;padding:3px 12px;border-radius:999px;background:#16a34a;color:#fff !important;font-weight:700;font-size:12.5px;text-decoration:none !important;box-shadow:0 1px 3px rgba(0,0,0,.25)}
+.call-btn:active{transform:scale(.96)}
 .leaflet-marker-icon.gps-mv{transition:transform 1.2s linear}
 .leaflet-zoom-anim .leaflet-marker-icon.gps-mv{transition:transform .25s cubic-bezier(0,0,.25,1)}
 .map-frame{width:100%;height:260px;border:1px solid var(--line);border-radius:10px;background:#e2e8f0;margin-top:10px}
@@ -387,15 +388,8 @@ tr.return-row.late-row{background:#fef2f2}
    تصميم جديد: ألوان من اللوجو (تركواز + أحمر)، خط عربي واضح، وإصلاح القص على الموبايل
    ===================================================================== */
 html{-webkit-text-size-adjust:100%}
-*{font-family:"Cairo",Tahoma,"Segoe UI",Arial,"Segoe UI Emoji","Noto Color Emoji",sans-serif}
+*{font-family:"Cairo",Tahoma,"Segoe UI",Arial,sans-serif}
 .receipt-sheet,.receipt-sheet *{font-family:Tahoma,"Courier New",Arial,sans-serif}
-.receipt-sheet,.receipt-sheet *{color:#000 !important;font-weight:700 !important}
-.receipt-sheet .r-title{font-size:16px}
-.receipt-sheet .r-sub,.receipt-sheet .r-stop-sub{font-size:12px}
-.receipt-sheet .r-meta,.receipt-sheet .r-stop{font-size:12.5px}
-.receipt-sheet .r-total{font-size:14px}
-.receipt-sheet .r-hr{border-top:2px dashed #000}
-.receipt-sheet .r-stop{border-bottom:2px dotted #000}
 body{background:var(--bg);color:var(--ink);line-height:1.6;font-size:14px;overflow-x:hidden}
 
 /* --- الإصلاح الأساسي: الشبكة كانت بتتمدد بعرض الجداول والتابات --- */
@@ -654,7 +648,7 @@ tfoot td{font-weight:bold;background:#f1f5f9}
 /* =====================================================================
    v5 — خط Cairo + الوضع الليلي + أيقونة الشات + موتوسيكل الخريطة
    ===================================================================== */
-body,button,input,select,textarea{font-family:"Cairo",Tahoma,"Segoe UI",Arial,"Segoe UI Emoji","Noto Color Emoji",sans-serif}
+body,button,input,select,textarea{font-family:"Cairo",Tahoma,"Segoe UI",Arial,sans-serif}
 body{line-height:1.65}
 header h1{font-weight:800}
 .theme-toggle{white-space:nowrap}
@@ -971,13 +965,6 @@ html[data-theme="dark"] .punch-logo.pending .pl-tx{color:#fbbf24}
 .punch-logo.out.locked .pl-ic::after{animation:none}
 .punch-logo.out.locked .pl-tx{color:var(--muted)}
 </style>
-<style>
-#adminPanel{padding-bottom:44px}
-#adminClock{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(8px + env(safe-area-inset-bottom));z-index:50;
-  background:var(--card);color:var(--ink);border:1px solid var(--line);border-radius:999px;padding:4px 14px;
-  font-size:13px;font-weight:700;white-space:nowrap;box-shadow:0 4px 14px rgba(0,0,0,.18);pointer-events:none}
-#adminClock:empty{display:none}
-</style>
 <style id="dynPrintStyle"></style>
 </head>
 <body>
@@ -1005,6 +992,7 @@ html[data-theme="dark"] .punch-logo.pending .pl-tx{color:#fbbf24}
     </div>
 
     <div id="gateErr" class="err-box"></div>
+    <div id="gateVer" style="text-align:center;font-size:10.5px;color:var(--muted);margin-top:8px;direction:ltr"></div>
 
     <div class="gate-field">
       <label>اسم المستخدم (Username)</label>
@@ -1217,7 +1205,6 @@ html[data-theme="dark"] .punch-logo.pending .pl-tx{color:#fbbf24}
 <div class="wrap" id="mainWrap">
   <!-- ADMIN PANEL -->
   <div id="adminPanel">
-    <div id="adminClock"></div>
     <div class="tabs" id="tabsBar">
       <button type="button" class="p" id="t-live" onclick="tab('live')">الجولة والمتابعة</button>
       <button type="button" class="l" id="t-cust" onclick="tab('cust')">بيانات العملاء</button>
@@ -1838,23 +1825,19 @@ html[data-theme="dark"] .punch-logo.pending .pl-tx{color:#fbbf24}
           </div>
         </div>
 
-        <div style="margin:10px 0;padding:10px;border:1px solid var(--line);border-radius:10px;background:var(--bg)">
+        <div style="margin:10px 0;padding:10px;border:1px solid var(--line);border-radius:10px;background:transparent;color:var(--ink)">
           <div style="font-weight:700;margin-bottom:6px">🖨 إعدادات الطباعة (خاصة بهذا الجهاز)</div>
           <div class="row">
-            <div>
-              <label>الطابعة (طباعة مباشرة)</label>
-              <select id="pcPrinter" onchange="savePrintCfgFromUi();drawPrinterList()">
-                <option value="">بدون — افتح نافذة الطباعة</option>
-              </select>
-            </div>
-            <div>
-              <label>مقاس ورق الطابعة</label>
-              <select id="pcPaper" onchange="savePrintCfgFromUi()">
-                <option value="">الافتراضي للطابعة</option>
-              </select>
+            <div style="flex:2">
+              <label>اسم الطابعة كما يظهر في ويندوز</label>
+              <input id="pcPrinter" list="pcPrinterList" placeholder="مثال: Honeywell PC42d (203 dpi) - IPL" onchange="savePrintCfgFromUi()">
+              <datalist id="pcPrinterList"><option value="Honeywell PC42d (203 dpi) - IPL"></option></datalist>
+              <select id="pcPrinterSel" style="display:none" onchange="onPrinterSelect(this.value)"></select>
             </div>
           </div>
-          <div id="pcPrinterStatus" style="font-size:12px;color:var(--muted);margin-bottom:6px"></div>
+          <div id="pcPrinterHelp" style="font-size:11.5px;color:var(--muted);margin:2px 0 8px;line-height:1.7">
+            صفحة الويب لا تستطيع عرض قائمة الطابعات المثبّتة. انسخ الاسم من «لوحة التحكم ← الأجهزة والطابعات» (أو من خانة Destination في نافذة الطباعة) وألصقه هنا؛ وسيجعل ملف التشغيل هذه الطابعة <b>افتراضية تلقائياً</b> قبل فتح البرنامج.
+          </div>
           <div class="row">
             <div>
               <label>مقاس صفحة الطباعة</label>
@@ -1893,16 +1876,16 @@ html[data-theme="dark"] .punch-logo.pending .pl-tx{color:#fbbf24}
               </select>
             </div>
           </div>
+          <div id="pcDirectState" style="font-size:12.5px;margin-top:8px;font-weight:700"></div>
           <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px">
             <button type="button" class="b sm" onclick="testPrintReceipt()">🖨 طباعة تجريبية</button>
-            <button type="button" class="l sm" onclick="loadPrinters()">🔄 تحديث قائمة الطابعات</button>
-            <button type="button" class="l sm" onclick="downloadPrintHelper()">⬇ برنامج الطباعة المباشرة (Windows)</button>
+            <button type="button" class="l sm" id="pcKioskBtn" onclick="downloadKioskLauncher()">⬇ ملف تشغيل الطباعة المباشرة (Windows)</button>
           </div>
-          <div style="font-size:12px;color:var(--muted);margin-top:8px;line-height:1.7">
-            <b>للطباعة السريعة بدون قائمة الطابعات (مرة واحدة على كل جهاز):</b><br>
-            ١) حمّل «برنامج الطباعة المباشرة» وافتحه، واترك نافذته السوداء مفتوحة (يمكن تصغيرها).<br>
-            ٢) اضغط «تحديث قائمة الطابعات» واختر الطابعة والمقاس (ولو سألك المتصفح عن الوصول للجهاز اضغط «سماح»).<br>
-            ٣) ليشتغل تلقائياً مع ويندوز: اضغط <code>Win+R</code> واكتب <code>shell:startup</code> وانسخ الملف هناك.
+          <div id="pcKioskHelp" style="font-size:12px;color:var(--muted);margin-top:8px;line-height:1.7">
+            <b>الطباعة بدون نافذة (مباشرة):</b> المتصفحات لا تسمح للصفحات باختيار الطابعة أو تخطي نافذة الطباعة. الحل المعتمد:<br>
+            ١) اكتب اسم الطابعة في الخانة أعلاه (ويُفضَّل إيقاف «السماح لويندوز بإدارة الطابعة الافتراضية» من إعدادات الطابعات).<br>
+            ٢) حمّل الملف بالزر أدناه وشغّل البرنامج منه دائماً (يضبط الطابعة افتراضية ويفتح Chrome بوضع <code>--kiosk-printing</code>)، ولا تفتح البرنامج من اختصار Chrome العادي.<br>
+            ٣) بعد ذلك يطبع زر «طباعة الآن» فوراً على الطابعة الافتراضية بالإعدادات المحفوظة هنا. إعدادات الورق (الحجم والجودة) من خصائص الطابعة في ويندوز.
           </div>
         </div>
 
@@ -2521,6 +2504,7 @@ function loadState(){
 let S = loadState();
 function phN(){ const n = String((S && S.phName) || '').trim(); return (!n || n === 'صيدلية د. رشا شرف الدين') ? 'المؤسسة' : n; }
 /* ===== حماية قاعدة البيانات: تسجيل دخول Firebase (البريد وكلمة المرور) ===== */
+const APP_VERSION = "2026-12-28 • c";
 const FIREBASE_API_KEY_BUILTIN = "AIzaSyCqHe2VilGbQWVy1cl58WzCRNGtCbe2-o4";
 const FB_ROOT = FIREBASE_DB_URL.replace(/\/[^\/]+\.json$/, "");
 let fbSession = null;          // { idToken, refreshToken, expiresAt, uid, email, signedInAt } — في الذاكرة فقط
@@ -2698,7 +2682,7 @@ async function fbCreateAccountWithRole(user, pass, role, ref){
 /* تسجيل الدخول الآمن: يتحقق من Firebase ثم يقرأ صلاحية الحساب ثم يحمّل البيانات */
 async function secureLogin(mode, user, pass){
   try{ await fbSignIn(usernameToEmail(user), pass); }
-  catch(e){ return { error: fbMsg(e) }; }
+  catch(e){ return { error: fbMsg(e) + (e && e.code ? "  [" + e.code + "]" : "") }; }
   let role = null;
   try{
     const r = await fbFetch(fbRoleUrl(fbSession.uid));
@@ -2979,11 +2963,36 @@ async function syncToFirebase(serialized){
 
 let isSyncingRemote = false;
 
+let lastTripResetCheck = 0;
 async function pullFromFirebaseIfNewer(force = false){
   if(isSyncingRemote) return;
   if(isSecureMode() && !fbSession) return;
   isSyncingRemote = true;
   try{
+    // فحص خفيف أولاً: نقرأ updatedAt فقط (بضعة بايتات). لا ننزّل كل الحالة (الأوردرات + سجل التقارير) إلا إذا تغيّرت فعلاً.
+    // هذا يوفّر استهلاك الإنترنت وتكلفة Firebase بشكل كبير، خصوصاً مع كبر سجل التقارير.
+    if(!force){
+      try{
+        const tr = await fbFetch(FIREBASE_DB_URL.replace(/\.json$/, "/updatedAt.json"), { cache: "no-store" });
+        if(tr.ok){
+          const rts = Number(await tr.json() || 0);
+          if(rts && rts <= Number(S.updatedAt || 0)){
+            // لا جديد في الحالة. تصفير عدّادات الرحلات من الإدارة يحتاج بيانات الطيارين فقط (صغيرة) فنفحصها كل ٩ ثوانٍ.
+            const nowMs = Date.now();
+            if(nowMs - lastTripResetCheck > 9000){
+              lastTripResetCheck = nowMs;
+              const cr = await fbFetch(FIREBASE_DB_URL.replace(/\.json$/, "/couriers.json"), { cache: "no-store" });
+              if(cr.ok){
+                const rc = await cr.json();
+                const arr = Array.isArray(rc) ? rc : Object.values(rc || {});
+                if(applyRemoteTripResets({ couriers: arr })) persist();
+              }
+            }
+            return;
+          }
+        }
+      }catch(_){ /* عند أي خطأ نكمل بالجلب الكامل كالمعتاد */ }
+    }
     const res = await fbFetch(FIREBASE_DB_URL, { cache: "no-store" });
     if(!res.ok) return;
     const remoteData = await res.json();
@@ -3949,6 +3958,7 @@ function finishCourierLogin(foundCourier){
   draw();
 }
 
+document.addEventListener("DOMContentLoaded", () => { const v = document.getElementById("gateVer"); if(v) v.textContent = "v" + APP_VERSION; });
 async function submitModeLogin(){
   const uEl = document.getElementById("gateUserInput");
   const pEl = document.getElementById("gatePassInput");
@@ -5510,7 +5520,7 @@ function buildOrderReceiptHtml(orderId){
 }
 
 /* ===== إعدادات الطباعة (محلية على كل جهاز) ===== */
-const PRINT_DEFAULTS = { pageMode: "auto", w: 80, h: 200, margin: 2, scale: 100, copies: 1, orient: "portrait", printer: "", paper: "" };
+const PRINT_DEFAULTS = { pageMode: "auto", w: 80, h: 200, margin: 2, scale: 100, copies: 1, orient: "portrait", printer: "" };
 function getPrintCfg(){
   let c = {};
   try{ c = JSON.parse(localStorage.getItem("ph_print_cfg") || "{}") || {}; }catch(_){}
@@ -5520,7 +5530,7 @@ function getPrintCfg(){
     w: n(c.w, PRINT_DEFAULTS.w, 30, 300), h: n(c.h, PRINT_DEFAULTS.h, 30, 1500),
     margin: n(c.margin, PRINT_DEFAULTS.margin, 0, 20), scale: n(c.scale, PRINT_DEFAULTS.scale, 50, 200),
     copies: Math.round(n(c.copies, PRINT_DEFAULTS.copies, 1, 10)), orient: c.orient === "landscape" ? "landscape" : "portrait",
-    printer: String(c.printer || ""), paper: String(c.paper || "")
+    printer: String(c.printer || "").trim().slice(0, 120)
   };
 }
 function applyPrintStyle(){
@@ -5531,19 +5541,40 @@ function applyPrintStyle(){
   const el = document.getElementById("dynPrintStyle");
   if(el) el.textContent = `@page{ ${size} margin: ${c.margin}mm; } @media print{ #thermalReceiptArea .receipt-sheet{ zoom: ${c.scale / 100}; } }`;
 }
+/* ===== نسخة الكمبيوتر (EXE): طباعة صامتة واختيار الطابعة من البرنامج ===== */
+function deskApi(){ return (window.desktop && window.desktop.isDesktop) ? window.desktop : null; }
+function onPrinterSelect(v){
+  const e = document.getElementById("pcPrinter"); if(e) e.value = v;
+  savePrintCfgFromUi();
+}
+async function initDesktopPrintUi(){
+  const d = deskApi();
+  const show = (id, on) => { const e = document.getElementById(id); if(e) e.style.display = on ? "" : "none"; };
+  show("pcPrinterSel", !!d); show("pcPrinter", !d); show("pcKioskBtn", !d); show("pcKioskHelp", !d); show("pcPrinterHelp", !d);
+  const sel = document.getElementById("pcPrinterSel");
+  if(!d || !sel) return;
+  try{
+    const list = await d.getPrinters();
+    const cur = getPrintCfg().printer;
+    let html = '<option value="">الطابعة الافتراضية للنظام</option>' + list.map(p =>
+      `<option value="${escH(p.name)}"${p.name === cur ? " selected" : ""}>${escH(p.displayName || p.name)}${p.isDefault ? " (افتراضية)" : ""}</option>`).join("");
+    if(cur && !list.some(p => p.name === cur)) html += `<option value="${escH(cur)}" selected>${escH(cur)} (غير متصلة؟)</option>`;
+    sel.innerHTML = html;
+  }catch(_){ sel.innerHTML = '<option value="">تعذّر قراءة قائمة الطابعات</option>'; }
+}
 function drawPrintSettings(){
+  initDesktopPrintUi();
   const c = getPrintCfg();
   const set = (id, v) => { const e = document.getElementById(id); if(e) e.value = v; };
   set("pcPageMode", c.pageMode); set("pcW", c.w); set("pcH", c.h); set("pcMargin", c.margin);
-  set("pcScale", c.scale); set("pcCopies", c.copies); set("pcOrient", c.orient);
-  drawPrinterList();
-  if(!printersTried && localStorage.getItem("ph_print_token")) loadPrinters();
+  set("pcScale", c.scale); set("pcCopies", c.copies); set("pcOrient", c.orient); set("pcPrinter", c.printer);
+  drawPrintDirectState();
   const custom = c.pageMode === "custom";
   ["pcW", "pcH"].forEach(id => { const e = document.getElementById(id); if(e) e.disabled = !custom; });
 }
 function savePrintCfgFromUi(){
   const g = id => (document.getElementById(id) || {}).value;
-  const cfg = { pageMode: g("pcPageMode"), w: g("pcW"), h: g("pcH"), margin: g("pcMargin"), scale: g("pcScale"), copies: g("pcCopies"), orient: g("pcOrient"), printer: g("pcPrinter"), paper: g("pcPaper") };
+  const cfg = { pageMode: g("pcPageMode"), w: g("pcW"), h: g("pcH"), margin: g("pcMargin"), scale: g("pcScale"), copies: g("pcCopies"), orient: g("pcOrient"), printer: g("pcPrinter") };
   try{ localStorage.setItem("ph_print_cfg", JSON.stringify(cfg)); }catch(_){}
   drawPrintSettings();
   applyPrintStyle();
@@ -5555,25 +5586,44 @@ function printNow(){
   if(!area || !area.innerHTML.trim()) return;
   printBusy = true;
   const c = getPrintCfg();
-  if(c.printer){
-    const html = area.innerHTML;
-    directPrint(html, c).then(() => { printBusy = false; }).catch(e => {
-      printBusy = false;
-      if(confirm("تعذرت الطباعة المباشرة: " + e.message + "\nتأكد أن برنامج الطباعة المباشرة مفتوح.\n\nهل تريد الطباعة من نافذة الطباعة العادية؟")) browserPrint(area, c);
-    });
+  const dk = deskApi();
+  if(dk){
+    // نسخة الكمبيوتر: طباعة صامتة على الطابعة المختارة (بدون نافذة)
+    applyPrintStyle();
+    const o = { copies: c.copies, landscape: c.orient === "landscape", deviceName: c.printer };
+    if(c.pageMode === "custom"){ o.pageWidthMm = c.w; o.pageHeightMm = c.h; }
+    dk.print(o).then(r => {
+      recordPrintMode(true);
+      if(r && !r.ok) uiAlert("تعذّرت الطباعة: " + (r.why || "تأكد من الطابعة المختارة"), { type: "error" });
+    }).catch(() => { uiAlert("تعذّرت الطباعة.", { type: "error" }); }).finally(() => { printBusy = false; });
     return;
   }
-  browserPrint(area, c);
-}
-function browserPrint(area, c){
-  printBusy = true;
   const base = area.innerHTML;
   if(c.copies > 1) area.innerHTML = Array(c.copies).fill(base).join('<div class="r-pagebreak"></div>');
   applyPrintStyle();
   const restore = () => { area.innerHTML = base; printBusy = false; window.removeEventListener("afterprint", restore); };
   window.addEventListener("afterprint", restore);
   setTimeout(restore, 60000);   // احتياط إن لم يصل الحدث
+  const t0 = performance.now();
   try{ window.print(); }catch(_){ restore(); }
+  // في وضع الطباعة المباشرة (--kiosk-printing) يعود الاستدعاء فوراً؛ أما مع نافذة الطباعة فيتأخر حتى يغلقها المستخدم
+  recordPrintMode(performance.now() - t0 < 1200);
+}
+function recordPrintMode(direct){
+  try{ localStorage.setItem("ph_print_direct", JSON.stringify({ direct: !!direct, at: Date.now() })); }catch(_){}
+  drawPrintDirectState();
+}
+function drawPrintDirectState(){
+  const el = document.getElementById("pcDirectState");
+  if(!el) return;
+  let r = null;
+  try{ r = JSON.parse(localStorage.getItem("ph_print_direct") || "null"); }catch(_){}
+  if(!r){ el.textContent = "حالة الطباعة المباشرة: لم تُجرَّب بعد. اضغط «طباعة تجريبية»."; el.style.color = "var(--muted)"; return; }
+  const when = new Date(r.at).toLocaleTimeString("ar-EG");
+  el.textContent = r.direct
+    ? "✔ آخر طباعة (" + when + ") تمت مباشرة بدون نافذة."
+    : "⚠ آخر طباعة (" + when + ") ظهرت فيها نافذة الطباعة: افتح البرنامج من «ملف تشغيل الطباعة المباشرة» بعد غلق كل نوافذ Chrome.";
+  el.style.color = r.direct ? "var(--ok)" : "var(--warn)";
 }
 function testPrintReceipt(){
   const area = document.getElementById("thermalReceiptArea");
@@ -5581,233 +5631,30 @@ function testPrintReceipt(){
   area.innerHTML = `<div class="receipt-sheet ${paperClass}"><div class="r-center"><div class="r-title">${escH(phN())}</div><div class="r-sub">طباعة تجريبية</div></div><div class="r-hr"></div><div class="r-meta"><div><b>الوقت:</b> ${new Date(Date.now()).toLocaleString("ar-EG")}</div><div>إذا ظهر هذا الريسيت كاملاً وبمقاس صحيح فالإعدادات سليمة.</div></div><div class="r-hr"></div><div class="r-center r-sub">شكراً</div></div>`;
   printNow();
 }
-/* ===== الطباعة المباشرة عبر برنامج محلي على الجهاز ===== */
-const PRINT_HELPER = "http://localhost:17890";
-let printerList = [], printersTried = false;
-function printToken(){
-  let t = localStorage.getItem("ph_print_token");
-  if(!t){
-    t = Array.from(crypto.getRandomValues(new Uint8Array(16)), b => b.toString(16).padStart(2, "0")).join("");
-    localStorage.setItem("ph_print_token", t);
-  }
-  return t;
-}
-async function helperCall(path, body){
-  const ctl = new AbortController();
-  const timer = setTimeout(() => ctl.abort(), 15000);
-  try{
-    const r = await fetch(PRINT_HELPER + path + "?t=" + printToken(), body ? { method: "POST", body: JSON.stringify(body), signal: ctl.signal } : { signal: ctl.signal });
-    const j = await r.json();
-    if(!r.ok) throw new Error(j.error || ("HTTP " + r.status));
-    return j;
-  }catch(e){
-    if(e.name === "AbortError" || e.name === "TypeError") throw new Error("برنامج الطباعة لا يرد");
-    throw e;
-  }finally{ clearTimeout(timer); }
-}
-async function loadPrinters(){
-  printersTried = true;
-  const st = document.getElementById("pcPrinterStatus");
-  if(st) st.textContent = "جاري البحث عن الطابعات…";
-  try{
-    printerList = (await helperCall("/printers")).printers || [];
-    if(st) st.textContent = "✅ متصل — عدد الطابعات: " + printerList.length;
-  }catch(e){
-    printerList = [];
-    if(st) st.textContent = "⚠ " + e.message + " — حمّل برنامج الطباعة المباشرة وافتحه ثم اضغط تحديث.";
-  }
-  drawPrinterList();
-}
-function drawPrinterList(){
-  const sel = document.getElementById("pcPrinter"), pap = document.getElementById("pcPaper");
-  if(!sel || !pap) return;
-  const c = getPrintCfg();
-  const fill = (el, first, items, value) => {
-    el.innerHTML = "";
-    el.add(new Option(first, ""));
-    items.forEach(i => el.add(new Option(i[1], i[0])));
-    if(value && !items.some(i => i[0] === value)) el.add(new Option(value, value));
-    el.value = value;
-  };
-  fill(sel, "بدون — افتح نافذة الطباعة", printerList.map(p => [p.name, p.name + (p.isDefault ? " (الافتراضية)" : "")]), c.printer);
-  const cur = printerList.find(p => p.name === c.printer);
-  fill(pap, "الافتراضي للطابعة", cur ? [].concat(cur.papers || []).map(x => [x.name, `${x.name} — ${x.w}×${x.h} مم`]) : [], c.paper);
-}
-async function receiptToPng(html, scalePct){
-  const is58 = /w-58mm/.test(html);
-  const width = Math.round((is58 ? 220 : 302) * 100 / scalePct);
-  let css = "";
-  for(const sh of document.styleSheets){
-    let rules; try{ rules = sh.cssRules; }catch(_){ continue; }
-    for(const r of rules) if(r.selectorText && /\.receipt-sheet|\.r-/.test(r.selectorText)) css += r.cssText + "\n";
-  }
-  css += `.receipt-sheet{width:${width}px !important;max-width:none !important;margin:0 !important;border:0 !important;box-shadow:none !important;background:#fff !important;color:#000 !important;box-sizing:border-box;direction:rtl}.receipt-sheet *{color:#000 !important}.r-pagebreak{display:none}`;
-  const box = document.createElement("div");
-  box.style.cssText = `position:fixed;left:-10000px;top:0;width:${width}px;direction:rtl;line-height:1.4`;
-  box.innerHTML = `<style>${css}</style>${html}`;
-  document.body.appendChild(box);
-  const height = Math.ceil(box.getBoundingClientRect().height) + 4;
-  const xml = new XMLSerializer().serializeToString(box.querySelector(".receipt-sheet"));
-  box.remove();
-  const k = 3;
-  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${width * k}" height="${height * k}" viewBox="0 0 ${width} ${height}"><foreignObject width="${width}" height="${height}"><div xmlns="http://www.w3.org/1999/xhtml" dir="rtl" style="line-height:1.4;background:#fff"><style>${css}</style>${xml}</div></foreignObject></svg>`;
-  const img = new Image();
-  img.src = "data:image/svg+xml;charset=utf-8," + encodeURIComponent(svg);
-  await img.decode();
-  const cv = document.createElement("canvas");
-  cv.width = width * k; cv.height = height * k;
-  const x = cv.getContext("2d");
-  x.fillStyle = "#fff"; x.fillRect(0, 0, cv.width, cv.height);
-  x.drawImage(img, 0, 0);
-  const d = x.getImageData(0, 0, cv.width, cv.height), px = d.data;
-  for(let i = 0; i < px.length; i += 4){
-    const v = (px[i] * 299 + px[i+1] * 587 + px[i+2] * 114) / 1000 < 190 ? 0 : 255;
-    px[i] = px[i+1] = px[i+2] = v;
-  }
-  x.putImageData(d, 0, 0);
-  return { png: cv.toDataURL("image/png").split(",")[1], widthMm: is58 ? 58 : 80 };
-}
-async function directPrint(html, c){
-  const img = await receiptToPng(html, c.scale);
-  await helperCall("/print", {
-    printer: c.printer, paper: c.paper, copies: c.copies, landscape: c.orient === "landscape", margin: c.margin,
-    custom: c.pageMode === "custom", w: c.w, h: c.h, widthMm: img.widthMm, png: img.png
-  });
-}
-function downloadPrintHelper(){
-  const ps = String.raw`<# :
-@echo off
-set "SELF=%~f0"
-powershell -NoProfile -ExecutionPolicy Bypass -Command "iex ([IO.File]::ReadAllText($env:SELF))"
-pause
-exit /b
-#>
-$token = '__TOKEN__'
-Add-Type -AssemblyName System.Drawing
-Add-Type -AssemblyName System.Web.Extensions
-$json = New-Object System.Web.Script.Serialization.JavaScriptSerializer
-$json.MaxJsonLength = [int]::MaxValue
-
-# PowerShell 2.0 (Windows 7) has no ConvertTo-Json / ConvertFrom-Json
-function To-Json($v) {
-  if ($v -eq $null) { return 'null' }
-  if ($v -is [bool]) { if ($v) { return 'true' } else { return 'false' } }
-  if ($v -is [string]) { return $json.Serialize([string]$v) }
-  if ($v -is [System.Collections.IDictionary]) {
-    $parts = @(foreach ($k in $v.Keys) { $json.Serialize([string]$k) + ':' + (To-Json $v[$k]) })
-    return '{' + ($parts -join ',') + '}'
-  }
-  if ($v -is [System.Collections.IEnumerable]) {
-    $parts = @(foreach ($i in $v) { To-Json $i })
-    return '[' + ($parts -join ',') + ']'
-  }
-  return ([double]$v).ToString([Globalization.CultureInfo]::InvariantCulture)
-}
-$listener = New-Object System.Net.HttpListener
-$listener.Prefixes.Add('http://localhost:17890/')
-try { $listener.Start() } catch { Write-Host 'The print helper is already running, or port 17890 is busy.'; return }
-Write-Host 'Print helper is running. Keep this window open (you can minimize it).'
-
-function Get-Printers {
-  $def = (New-Object System.Drawing.Printing.PrinterSettings).PrinterName
-  $list = @()
-  foreach ($name in [System.Drawing.Printing.PrinterSettings]::InstalledPrinters) {
-    $papers = @()
-    try {
-      $s = New-Object System.Drawing.Printing.PrinterSettings
-      $s.PrinterName = $name
-      foreach ($p in $s.PaperSizes) { $papers += @{ name = $p.PaperName; w = [math]::Round($p.Width * 0.254); h = [math]::Round($p.Height * 0.254) } }
-    } catch {}
-    $list += @{ name = $name; isDefault = ($name -eq $def); papers = @($papers) }
-  }
-  return ,$list
-}
-
-function Print-Receipt($job) {
-  $ms = New-Object System.IO.MemoryStream(,[Convert]::FromBase64String($job.png))
-  $script:img = [System.Drawing.Image]::FromStream($ms)
-  $script:job = $job
-  $doc = New-Object System.Drawing.Printing.PrintDocument
-  $doc.PrinterSettings.PrinterName = $job.printer
-  if (-not $doc.PrinterSettings.IsValid) { throw ('Printer not found: ' + $job.printer) }
-  $doc.PrintController = New-Object System.Drawing.Printing.StandardPrintController
-  if ($job.custom) {
-    $doc.DefaultPageSettings.PaperSize = New-Object System.Drawing.Printing.PaperSize('Custom', [int]($job.w / 0.254), [int]($job.h / 0.254))
-  } elseif ($job.paper) {
-    foreach ($p in $doc.PrinterSettings.PaperSizes) { if ($p.PaperName -eq $job.paper) { $doc.DefaultPageSettings.PaperSize = $p; break } }
-  }
-  $doc.DefaultPageSettings.Landscape = [bool]$job.landscape
-  $doc.add_PrintPage({
-    param($sender, $e)
-    $area = $e.PageSettings.PrintableArea
-    $pw = $area.Width; $ph = $area.Height
-    if ($e.PageSettings.Landscape) { $pw = $area.Height; $ph = $area.Width }
-    $m = [single]($script:job.margin / 0.254)
-    $w = [single]([math]::Min($script:job.widthMm / 0.254, $pw) - 2 * $m)
-    $ratio = $w / $script:img.Width
-    $avail = [single]($ph - 2 * $m)
-    $sliceH = [single]([math]::Min($script:img.Height - $script:offset, $avail / $ratio))
-    $x = [single]([math]::Max(0, ($pw - $w) / 2))
-    $dest = New-Object System.Drawing.RectangleF($x, $m, $w, ($sliceH * $ratio))
-    $src = New-Object System.Drawing.RectangleF(0, $script:offset, $script:img.Width, $sliceH)
-    $e.Graphics.DrawImage($script:img, $dest, $src, [System.Drawing.GraphicsUnit]::Pixel)
-    $script:offset += $sliceH
-    $e.HasMorePages = ($script:offset -lt ($script:img.Height - 1))
-  })
-  for ($i = 0; $i -lt [int]$job.copies; $i++) { $script:offset = [single]0; $doc.Print() }
-  $script:img.Dispose(); $ms.Dispose()
-}
-
-while ($listener.IsListening) {
-  $ctx = $listener.GetContext()
-  $req = $ctx.Request; $res = $ctx.Response
-  try {
-    $res.Headers.Add('Access-Control-Allow-Origin', '*')
-    $res.Headers.Add('Access-Control-Allow-Private-Network', 'true')
-    $out = @{ ok = $true }
-    if ($req.HttpMethod -ne 'OPTIONS') {
-      try {
-        if ($req.QueryString['t'] -ne $token) { $res.StatusCode = 403; throw 'Download the print helper again from the settings page.' }
-        if ($req.Url.AbsolutePath -eq '/printers') { $out = @{ printers = (Get-Printers) } }
-        elseif ($req.Url.AbsolutePath -eq '/print') {
-          $body = (New-Object System.IO.StreamReader($req.InputStream, [Text.Encoding]::UTF8)).ReadToEnd()
-          $data = $json.DeserializeObject($body)
-          $job = @{}
-          foreach ($k in $data.Keys) { $job[$k] = $data[$k] }
-          Print-Receipt $job
-          Write-Host ('Printed ' + (Get-Date -Format T))
-        } else { $res.StatusCode = 404 }
-      } catch {
-        if ($res.StatusCode -eq 200) { $res.StatusCode = 500 }
-        $out = @{ error = "$_" }
-        Write-Host $_
-      }
-    }
-    $bytes = [Text.Encoding]::UTF8.GetBytes((To-Json $out))
-    $res.ContentType = 'application/json; charset=utf-8'
-    $res.OutputStream.Write($bytes, 0, $bytes.Length)
-    $res.Close()
-  } catch { Write-Host $_ }
-}
-`;
-  const blob = new Blob([ps.replace("__TOKEN__", printToken()).replace(/\n/g, "\r\n")], { type: "application/octet-stream" });
+function downloadKioskLauncher(){
+  const url = location.href.split("#")[0];
+  const printer = getPrintCfg().printer.replace(/%/g, "%%").replace(/"/g, "");
+  const lines = [
+    "@echo off",
+    "chcp 65001 >nul",
+    "rem تشغيل البرنامج بوضع الطباعة المباشرة (بدون نافذة الطباعة) على الطابعة الافتراضية",
+    'set "URL=' + url + '"',
+    'set "CH="',
+    'if exist "%ProgramFiles%\\Google\\Chrome\\Application\\chrome.exe" set "CH=%ProgramFiles%\\Google\\Chrome\\Application\\chrome.exe"',
+    'if exist "%ProgramFiles(x86)%\\Google\\Chrome\\Application\\chrome.exe" set "CH=%ProgramFiles(x86)%\\Google\\Chrome\\Application\\chrome.exe"',
+    'if exist "%LocalAppData%\\Google\\Chrome\\Application\\chrome.exe" set "CH=%LocalAppData%\\Google\\Chrome\\Application\\chrome.exe"',
+    'if "%CH%"=="" (echo Chrome not found & pause & exit /b 1)'
+  ];
+  if(printer) lines.push('rundll32 printui.dll,PrintUIEntry /y /n "' + printer + '"');
+  lines.push('start "" "%CH%" --kiosk-printing --user-data-dir="%LocalAppData%\\PharmacyDeliveryPrint" "%URL%"', "");
+  const blob = new Blob([lines.join("\r\n")], { type: "application/octet-stream" });
   const a = document.createElement("a");
   a.href = URL.createObjectURL(blob);
-  a.download = "طباعة-مباشرة.bat";
+  a.download = "start-direct-print.bat";
   document.body.appendChild(a); a.click();
   setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1000);
 }
 applyPrintStyle();
-
-function drawAdminClock(){
-  const e = document.getElementById("adminClock");
-  if(!e) return;
-  const d = new Date(Date.now());
-  e.textContent = "🕒 " + d.toLocaleTimeString("ar-EG", { hour:"2-digit", minute:"2-digit", second:"2-digit" }) +
-    "  —  " + d.toLocaleDateString("ar-EG", { weekday:"long", day:"numeric", month:"long", year:"numeric" });
-}
-drawAdminClock();
-setInterval(drawAdminClock, 1000);
 
 function printSingleOrderReceipt(orderId){
   const html = buildOrderReceiptHtml(orderId);
@@ -9184,6 +9031,20 @@ document.addEventListener("visibilitychange", () => {
   if(document.visibilityState === "visible" && S.activeViewRole === "courier" && S.loggedInCourierId) syncWakeLock(true);
 });
 
+/* زر اتصال بالعميل: يظهر فقط إذا كان رقم الهاتف في الأوردر صالحاً */
+function dialDigits(ph){
+  const raw = String(ph || "").trim()
+    .replace(/[\u0660-\u0669]/g, c => String(c.charCodeAt(0) - 0x0660))      // أرقام عربية ٠-٩
+    .replace(/[\u06F0-\u06F9]/g, c => String(c.charCodeAt(0) - 0x06F0));     // أرقام فارسية ۰-۹
+  const d = raw.replace(/[^\d]/g, "");
+  if(d.length < 7 || d.length > 15) return "";
+  return (raw.startsWith("+") ? "+" : "") + d;
+}
+function callBtnHtml(ph){
+  const n = dialDigits(ph);
+  return n ? `<a class="call-btn" href="tel:${n}" onclick="event.stopPropagation()">📞 اتصال</a>` : "";
+}
+
 function drawMobile(nowTs = Date.now()){
   if(S.activeViewRole !== "courier") return;
   const curCourier = S.couriers.find(c=>c.id === S.loggedInCourierId && c.active);
@@ -9275,7 +9136,7 @@ function drawMobile(nowTs = Date.now()){
               <span data-mob-timer="${o.id}" class="timer-pill ${tInfo.late?"t-late":"t-ok"}">${tInfo.text}</span>
             </div>
             <div style="display:flex;justify-content:space-between;margin-top:4px;font-size:12.5px">
-              <span style="color:var(--muted)">📞 ${escH(o.ph)} • وقت افتراضي: <b>${etaVal} د</b></span>
+              <span style="color:var(--muted)">📞 ${escH(o.ph)}${callBtnHtml(o.ph)} • وقت افتراضي: <b>${etaVal} د</b></span>
               <b style="color:var(--pri)">${f(o.amt)}</b>
             </div>
             ${escH(o.addr) ? `<div style="font-size:11.5px;color:var(--muted);margin-top:2px">📍 ${escH(o.addr)}${custHasLoc(cuMatch) ? ` — <a href="${googleMapsLink(cuMatch.lat, cuMatch.lng)}" target="_blank" rel="noopener">افتح موقع العميل على الخريطة</a>` : ""}</div>` : (custHasLoc(cuMatch) ? `<div style="font-size:11.5px;margin-top:2px"><a href="${googleMapsLink(cuMatch.lat, cuMatch.lng)}" target="_blank" rel="noopener">📍 افتح موقع العميل على الخريطة</a></div>` : "")}
